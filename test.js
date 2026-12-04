@@ -49,4 +49,11 @@ assert.deepStrictEqual(A.partsFor(withParts, 'タイヤ交換'), ['195/65R15']);
 assert.deepStrictEqual(A.partsFor(withParts, ''), ['10W-50 A', '5W-30 B', '195/65R15']);
 assert.deepStrictEqual(A.partsFor(withParts, '未登録'), []);
 
+const r1 = { content: 'エンジンオイル交換', parts: 'ＮＧＫ プラグ BKR6E 4本', note: 'ディーラー' };
+assert.strictEqual(A.matchesQuery(r1, ''), true);
+assert.strictEqual(A.matchesQuery(r1, 'bkr6e'), true);           // 大文字・小文字
+assert.strictEqual(A.matchesQuery(r1, 'NGK'), true);              // 全角・半角
+assert.strictEqual(A.matchesQuery(r1, 'オイル ディーラー'), true);  // 複数語は AND
+assert.strictEqual(A.matchesQuery(r1, 'オイル タイヤ'), false);
+
 console.log('all tests passed');

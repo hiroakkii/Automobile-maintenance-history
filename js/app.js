@@ -44,6 +44,7 @@
   let state = load();
   let sort = { key: 'date', dir: 'desc' };
   let filter = '';
+  let query = '';
 
   function uid() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -137,12 +138,12 @@
     $('#photoActions').hidden = !photo;
   }
 
-  function resizeImage(file) {
+  function resizeImage(file, maxSize = PHOTO_MAX, quality = 0.82) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => {
-        const scale = Math.min(1, PHOTO_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+        const scale = Math.min(1, maxSize / Math.max(img.naturalWidth, img.naturalHeight));
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.naturalWidth * scale);
         canvas.height = Math.round(img.naturalHeight * scale);
@@ -151,7 +152,7 @@
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         URL.revokeObjectURL(url);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
+        resolve(canvas.toDataURL('image/jpeg', quality));
       };
       img.onerror = () => {
         URL.revokeObjectURL(url);
@@ -261,7 +262,8 @@
 
   // ---------- メンテナンス履歴 ----------
   function visibleRecords() {
-    const recs = current().records.filter((r) => !filter || (r.content || '').trim() === filter);
+    const recs = current().records.filter((r) =>
+      (!filter || (r.content || '').trim() === filter) && A.matchesQuery(r, query));
     return A.sortRecords(recs, sort.key, sort.dir);
   }
 
@@ -537,6 +539,11 @@
     renderRecords();
   });
 
+  $('#searchText').addEventListener('input', (e) => {
+    query = e.target.value;
+    renderRecords();
+  });
+
   // ---------- 間隔分析 ----------
   function today() {
     const d = new Date();
@@ -669,6 +676,7 @@
     });
     aoa.push([]);
     if (filter) aoa.push(['絞り込み', filter]);
+    if (query.trim()) aoa.push(['検索', query.trim()]);
     const headerRow = aoa.length;
     aoa.push(['日付', '走行距離 (km)', 'メンテナンス内容', '使用部品', '部品代 (円)', '工賃 (円)', '合計 (円)', '備考']);
     const recs = visibleRecords();
@@ -799,6 +807,27 @@
     renderRecords();
     renderAnalysis();
   }
+
+  // 写真読み取り（js/scan.js）から使う窓口
+  window.MaintenanceApp = {
+    today,
+    resizeImage,
+    contentNames: () => A.uniqueContents(current().records),
+    partNames: () => A.partsFor(current().records, ''),
+    addRecords(recs) {
+      const added = recs.map((r) => Object.assign({}, r, { id: uid() }));
+      current().records.push(...added);
+      if (!save()) {
+        const ids = new Set(added.map((r) => r.id));
+        current().records = current().records.filter((r) => !ids.has(r.id));
+        return false;
+      }
+      renderContentOptions();
+      renderRecords();
+      renderAnalysis();
+      return true;
+    },
+  };
 
   inputRow.querySelector('[data-f="date"]').value = today();
   renderAll();

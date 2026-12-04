@@ -68,6 +68,9 @@
       <div class="section-head">
         <h2>メンテナンス履歴</h2>
         <div class="toolbar">
+          <label>検索
+            <input type="search" id="searchText" placeholder="部品名・品番・内容など">
+          </label>
           <label>内容で絞り込み
             <select id="filterContent"><option value="">（すべて）</option></select>
           </label>
@@ -82,6 +85,7 @@
               <option value="total:desc">合計金額（高い順）</option>
             </select>
           </label>
+          <button type="button" id="scanOpenBtn">写真から読み取り</button>
           <button type="button" id="exportExcelBtn" class="primary">Excel出力</button>
         </div>
       </div>
@@ -171,7 +175,72 @@
     </section>
   </main>
 
+  <!-- 写真・PDF からの読み取り（Claude API） -->
+  <dialog id="scanDialog" aria-labelledby="scanTitle">
+    <form method="dialog" class="scan-head">
+      <h2 id="scanTitle">明細書の写真から読み取り</h2>
+      <button type="submit" class="small" aria-label="閉じる">閉じる</button>
+    </form>
+
+    <section class="scan-step">
+      <h3>Anthropic API キー</h3>
+      <p class="hint" id="apiKeyStatus"></p>
+      <div class="scan-key" id="apiKeyEdit">
+        <input type="password" id="apiKeyInput" autocomplete="off" placeholder="sk-ant-…">
+        <button type="button" id="apiKeySave">保存</button>
+        <button type="button" id="apiKeyClear" class="danger">削除</button>
+      </div>
+    </section>
+
+    <section class="scan-step">
+      <h3>読み取る書類</h3>
+      <p class="hint">整備明細書・請求書・領収書・整備記録簿などの写真か PDF を選んでください。複数ページはまとめて選べます。</p>
+      <div class="toolbar">
+        <label class="file-btn">写真・PDF を選ぶ
+          <input type="file" id="scanFiles" accept="image/*,application/pdf" multiple>
+        </label>
+        <span id="scanFileNames" class="hint"></span>
+      </div>
+      <div class="toolbar scan-run">
+        <button type="button" id="scanRunBtn" class="primary" disabled>読み取る</button>
+        <span id="scanStatus" role="status"></span>
+      </div>
+    </section>
+
+    <section class="scan-step" id="scanResult" hidden>
+      <h3>読み取り結果を確認</h3>
+      <p class="hint">AI の読み取りは間違えることがあります。書類と見比べて直してから登録してください。</p>
+      <div class="scan-common">
+        <label>日付<input type="date" id="scanDate"></label>
+        <label>走行距離 (km)<input type="number" id="scanOdometer" min="0" step="1"></label>
+        <label>店舗<input id="scanShop"></label>
+      </div>
+      <div class="table-wrap">
+        <table id="scanTable">
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="scanAll" checked aria-label="すべて選択"></th>
+              <th>メンテナンス内容</th>
+              <th>使用部品（品名・規格・品番）</th>
+              <th>部品代 (円)</th>
+              <th>工賃 (円)</th>
+              <th>備考</th>
+            </tr>
+          </thead>
+          <tbody id="scanBody"></tbody>
+        </table>
+      </div>
+      <datalist id="scanContentList"></datalist>
+      <datalist id="scanPartsList"></datalist>
+      <div class="toolbar scan-run">
+        <button type="button" id="scanRegisterBtn" class="primary">選んだ行を履歴に登録</button>
+      </div>
+    </section>
+  </dialog>
+
   <script src="js/analysis.js"></script>
   <script src="js/app.js"></script>
+  <script src="vendor/anthropic-sdk.min.js"></script>
+  <script src="js/scan.js"></script>
 </body>
 </html>

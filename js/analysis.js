@@ -125,6 +125,19 @@
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'ja'));
   }
 
+  // 検索用に全角・半角や大文字・小文字の違いをならす
+  function normalizeForSearch(s) {
+    return String(s || '').normalize('NFKC').toLowerCase();
+  }
+
+  // 空白区切りのすべての語が、内容・使用部品・備考のどこかに含まれていれば一致
+  function matchesQuery(record, query) {
+    const terms = normalizeForSearch(query).split(/\s+/).filter(Boolean);
+    if (!terms.length) return true;
+    const text = normalizeForSearch([record.content, record.parts, record.note].join(' '));
+    return terms.every((t) => text.includes(t));
+  }
+
   // 指定した内容で過去に使った部品（新しく使った順）。content が空なら全部品
   function partsFor(records, content) {
     const key = normalizeContent(content);
@@ -200,6 +213,7 @@
     intervalsFor,
     uniqueContents,
     partsFor,
+    matchesQuery,
     latestOdometer,
     summarize,
     sortRecords,

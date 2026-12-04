@@ -309,3 +309,50 @@ tr.empty td { color: var(--muted); text-align: center; padding: 22px 8px; }
   .app-header, .toolbar, .input-row, button, .hint, .vehicle-edit { display: none !important; }
   .sheet { border-top-color: #000; }
 }
+
+/* ---------- 写真から読み取り ---------- */
+#scanDialog {
+  width: min(1040px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  padding: 0 20px 20px;
+  border: 0;
+  border-top: 3px solid var(--green);
+  border-radius: 6px;
+  background: var(--sheet);
+  color: var(--ink);
+}
+#scanDialog::backdrop { background: color-mix(in srgb, #000 45%, transparent); }
+.scan-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0 10px;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--rule);
+  z-index: 1;
+}
+.scan-step { padding: 4px 0 14px; border-bottom: 1px solid var(--rule); }
+.scan-step:last-child { border-bottom: 0; }
+.scan-step h3 { margin-top: 14px; }
+.scan-key { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.scan-key input { flex: 1 1 260px; }
+.scan-key button[hidden] { display: none; }
+.scan-run { margin-top: 10px; }
+#scanStatus { color: var(--muted); }
+#scanStatus.error { color: var(--alert); }
+.scan-common { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 10px 0 12px; }
+.scan-common label { display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; color: var(--muted); }
+.scan-common input { color: var(--ink); }
+#scanTable { min-width: 860px; }
+#scanTable td input:not([type="checkbox"]) { width: 100%; }
+#scanTable td input[type="number"] { text-align: right; }
+#scanTable th:first-child, #scanTable td:first-child { width: 36px; text-align: center; }
+#scanTable th:nth-child(4), #scanTable th:nth-child(5) { width: 110px; }
+#scanTable input[type="checkbox"], #scanAll { min-height: 0; width: 18px; height: 18px; }
+
+#searchText { width: 200px; }
+#scanTable th:nth-child(3) { width: 36%; }
+.file-btn { position: relative; white-space: nowrap; flex: none; }
