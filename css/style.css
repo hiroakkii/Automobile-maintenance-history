@@ -337,9 +337,25 @@ tr.empty td { color: var(--muted); text-align: center; padding: 22px 8px; }
 .scan-step { padding: 4px 0 14px; border-bottom: 1px solid var(--rule); }
 .scan-step:last-child { border-bottom: 0; }
 .scan-step h3 { margin-top: 14px; }
-.scan-key { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.scan-key input { flex: 1 1 260px; }
-.scan-key button[hidden] { display: none; }
+.scan-steps { margin: 0; padding-left: 1.4em; }
+.scan-steps > li::marker { font-weight: 700; color: var(--green); }
+.scan-steps h3 { display: inline-block; }
+#scanDialog textarea {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  padding: 8px;
+  resize: vertical;
+}
+#scanDialog textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+.prompt-view { margin-top: 8px; }
+.prompt-view summary { cursor: pointer; color: var(--muted); width: fit-content; }
 .scan-run { margin-top: 10px; }
 #scanStatus { color: var(--muted); }
 #scanStatus.error { color: var(--alert); }

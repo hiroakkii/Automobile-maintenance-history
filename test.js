@@ -56,4 +56,33 @@ assert.strictEqual(A.matchesQuery(r1, 'NGK'), true);              // 全角・�
 assert.strictEqual(A.matchesQuery(r1, 'オイル ディーラー'), true);  // 複数語は AND
 assert.strictEqual(A.matchesQuery(r1, 'オイル タイヤ'), false);
 
+// Claude の返答の取り込み（説明文・コードブロック・全角数字・カンマ入り金額）
+const reply = `読み取り結果です。
+
+\`\`\`json
+{
+  "date": "2026/11/2",
+  "odometer": "４８,２１０km",
+  "shop": "オートサービス山田",
+  "items": [
+    { "content": "エンジンオイル交換", "parts": "0W-20 4L、15400-RTA-003", "partsCost": "6,800円", "laborCost": 1100, "note": null },
+    { "content": "", "parts": "", "partsCost": null, "laborCost": null, "note": "" },
+    { "content": "ワイパーゴム交換", "parts": "GR-22", "partsCost": 2400, "laborCost": null }
+  ]
+}
+\`\`\`
+ご確認ください。`;
+const parsed = A.parseScanResult(reply);
+assert.strictEqual(parsed.date, '2026-11-02');
+assert.strictEqual(parsed.odometer, 48210);
+assert.strictEqual(parsed.shop, 'オートサービス山田');
+assert.strictEqual(parsed.items.length, 2);                 // 空の行は除く
+assert.strictEqual(parsed.items[0].partsCost, 6800);
+assert.strictEqual(parsed.items[0].note, '');
+assert.strictEqual(parsed.items[1].laborCost, null);
+// コードブロックなしの JSON だけでも読める
+assert.strictEqual(A.parseScanResult('{"date":"","odometer":null,"shop":"","items":[{"content":"車検"}]}').items[0].content, '車検');
+assert.throws(() => A.parseScanResult('読み取れませんでした'), /見つかりません/);
+assert.throws(() => A.parseScanResult('```json\n{"date": "2026-11-20",}\n```'), /形式が崩れています/);
+
 console.log('all tests passed');

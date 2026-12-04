@@ -138,6 +138,50 @@
     return terms.every((t) => text.includes(t));
   }
 
+  // Claude の返答（説明文やコードブロック付きでもよい）から読み取り結果を取り出す
+  function parseScanResult(text) {
+    const src = String(text || '');
+    const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(src);
+    let body = fenced ? fenced[1] : src;
+    const first = body.indexOf('{');
+    const last = body.lastIndexOf('}');
+    if (first < 0 || last < first) throw new Error('返答の中に読み取り結果（{ から始まる部分）が見つかりません。返答をまるごと貼り付けてください。');
+    body = body.slice(first, last + 1);
+
+    let data;
+    try {
+      data = JSON.parse(body);
+    } catch (e) {
+      throw new Error('読み取り結果の形式が崩れています。Claude に「JSON だけをもう一度出力して」と頼み、その返答を貼り付けてください。');
+    }
+
+    const str = (v) => (v === null || v === undefined ? '' : String(v).trim());
+    const num = (v) => {
+      if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v) : null;
+      const s = str(v).normalize('NFKC').replace(/[,円¥\s]|km/gi, '');
+      if (!s) return null;
+      const n = Number(s);
+      return Number.isFinite(n) ? Math.round(n) : null;
+    };
+    const date = (v) => {
+      const m = /^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/.exec(str(v).normalize('NFKC'));
+      return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
+    };
+
+    const items = (Array.isArray(data.items) ? data.items : [])
+      .filter((it) => it && typeof it === 'object')
+      .map((it) => ({
+        content: str(it.content),
+        parts: str(it.parts),
+        partsCost: num(it.partsCost),
+        laborCost: num(it.laborCost),
+        note: str(it.note),
+      }))
+      .filter((it) => it.content || it.parts);
+
+    return { date: date(data.date), odometer: num(data.odometer), shop: str(data.shop), items };
+  }
+
   // 指定した内容で過去に使った部品（新しく使った順）。content が空なら全部品
   function partsFor(records, content) {
     const key = normalizeContent(content);
@@ -214,6 +258,7 @@
     uniqueContents,
     partsFor,
     matchesQuery,
+    parseScanResult,
     latestOdometer,
     summarize,
     sortRecords,

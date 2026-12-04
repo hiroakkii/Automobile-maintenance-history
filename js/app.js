@@ -138,12 +138,12 @@
     $('#photoActions').hidden = !photo;
   }
 
-  function resizeImage(file, maxSize = PHOTO_MAX, quality = 0.82) {
+  function resizeImage(file) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => {
-        const scale = Math.min(1, maxSize / Math.max(img.naturalWidth, img.naturalHeight));
+        const scale = Math.min(1, PHOTO_MAX / Math.max(img.naturalWidth, img.naturalHeight));
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.naturalWidth * scale);
         canvas.height = Math.round(img.naturalHeight * scale);
@@ -152,7 +152,7 @@
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         URL.revokeObjectURL(url);
-        resolve(canvas.toDataURL('image/jpeg', quality));
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
       };
       img.onerror = () => {
         URL.revokeObjectURL(url);
@@ -811,7 +811,6 @@
   // 写真読み取り（js/scan.js）から使う窓口
   window.MaintenanceApp = {
     today,
-    resizeImage,
     contentNames: () => A.uniqueContents(current().records),
     partNames: () => A.partsFor(current().records, ''),
     addRecords(recs) {

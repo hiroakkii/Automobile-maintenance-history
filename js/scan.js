@@ -1,170 +1,102 @@
-// 整備明細書などの写真・PDF を Claude API で読み取り、確認してから履歴に登録する
+// 整備明細書などの写真を Claude アプリで読み取ってもらい、その返答を貼り付けて確認してから履歴に登録する
 (function () {
   'use strict';
 
   const App = window.MaintenanceApp;
-  const SDK = window.AnthropicSDK;
-  const KEY_STORAGE = 'car-maintenance-history:anthropic-api-key';
-  const MODEL = 'claude-opus-5-5';
-  const IMAGE_MAX = 1568; // 長辺。これより大きい画像は API 側でも縮小されるため送る前に縮める
-
+  const A = window.Analysis;
   const $ = (sel) => document.querySelector(sel);
 
-  // 読み取り結果の形。作業（メンテナンス内容）ごとに 1 行
-  const SCHEMA = {
-    type: 'object',
-    properties: {
-      date: { type: 'string', description: '作業日（入庫日・納車日・請求日の順に優先）。YYYY-MM-DD。不明なら空文字' },
-      odometer: { anyOf: [{ type: 'integer' }, { type: 'null' }], description: '走行距離 km。不明なら null' },
-      shop: { type: 'string', description: '整備した店舗・工場名。不明なら空文字' },
-      items: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            content: { type: 'string', description: 'メンテナンス内容（作業名）' },
-            parts: { type: 'string', description: '使用部品。品名・規格・品番・数量を「、」区切りで。部品がなければ空文字' },
-            partsCost: { anyOf: [{ type: 'integer' }, { type: 'null' }], description: 'この作業の部品代合計（円）' },
-            laborCost: { anyOf: [{ type: 'integer' }, { type: 'null' }], description: 'この作業の工賃・技術料合計（円）' },
-            note: { type: 'string', description: '補足。なければ空文字' },
-          },
-          required: ['content', 'parts', 'partsCost', 'laborCost', 'note'],
-          additionalProperties: false,
-        },
-      },
-    },
-    required: ['date', 'odometer', 'shop', 'items'],
-    additionalProperties: false,
-  };
+  const RULES = `添付した自動車の整備明細書・請求書・領収書・整備記録簿を読み取り、メンテナンス記録に登録するデータに整理してください。
 
-  const SYSTEM_PROMPT = `あなたは自動車の整備明細書・請求書・領収書・整備記録簿を読み取り、個人のメンテナンス記録に登録するデータに整理する担当です。
-
+## 整理のしかた
 - 作業（メンテナンス内容）ごとに items を 1 件作ります。部品の行と、その作業の工賃・技術料の行は同じ作業にまとめます。どの作業の部品か分からない行は、最も関係の深い作業に含めます。
 - 消費税・諸費用・値引きは作業として立てず、金額にも足しません。金額は書類に書かれた数字をそのまま使い、計算で作らないでください。読めない金額は null にします。
-- 使用部品には、書類にある品名・規格（オイルの粘度、タイヤサイズなど）・品番・数量を残します。部品を後から検索するので、品番は省略しないでください。
+- parts（使用部品）には、書類にある品名・規格（オイルの粘度、タイヤサイズなど）・品番・数量を「、」区切りで残します。部品を後から検索するので、品番は省略しないでください。部品がなければ空文字にします。
 - 車検・点検のように多数の作業がまとめて請求されている場合も、明細があれば作業ごとに分けます。
-- 書類に書かれていないことは推測で埋めず、空文字または null にします。`;
+- 書類に書かれていないことは推測で埋めず、空文字または null にします。
+- date は作業日（入庫日・納車日・請求日の順に優先）を YYYY-MM-DD で、odometer は走行距離（km）の整数で書きます。
 
-  // ---------- API キー ----------
-  function getKey() {
-    try { return localStorage.getItem(KEY_STORAGE) || ''; } catch (e) { return ''; }
-  }
+## 出力形式
+説明は付けず、次の形の JSON だけを 1 つのコードブロックで出力してください。
 
-  function renderKey() {
-    const has = !!getKey();
-    $('#apiKeyStatus').textContent = has
-      ? 'API キーはこのブラウザに保存済みです。変更する場合は新しいキーを入力して保存してください。'
-      : '読み取りには Anthropic の API キーが必要です（Claude の有料プランとは別の、従量課金の契約です）。console.anthropic.com で発行したキーを入力してください。キーはこのブラウザ内だけに保存されます。';
-    $('#apiKeyClear').hidden = !has;
-    $('#apiKeyInput').value = '';
-    updateRunButton();
-  }
-
-  $('#apiKeySave').addEventListener('click', () => {
-    const v = $('#apiKeyInput').value.trim();
-    if (!v) return;
-    try { localStorage.setItem(KEY_STORAGE, v); } catch (e) { alert('API キーを保存できませんでした: ' + e.message); }
-    renderKey();
-  });
-
-  $('#apiKeyClear').addEventListener('click', () => {
-    if (!confirm('保存した API キーを削除しますか？')) return;
-    try { localStorage.removeItem(KEY_STORAGE); } catch (e) { /* 何もしない */ }
-    renderKey();
-  });
-
-  // ---------- 書類の選択 ----------
-  let files = [];
-
-  $('#scanFiles').addEventListener('change', (e) => {
-    files = Array.from(e.target.files);
-    $('#scanFileNames').textContent = files.length ? files.map((f) => f.name).join('、') : '';
-    updateRunButton();
-  });
-
-  function updateRunButton() {
-    $('#scanRunBtn').disabled = !getKey() || !files.length;
-  }
-
-  function readAsBase64(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(',')[1]);
-      reader.onerror = () => reject(new Error(file.name + ' を読み込めませんでした'));
-      reader.readAsDataURL(file);
-    });
-  }
-
-  async function toContentBlock(file) {
-    if (file.type === 'application/pdf') {
-      return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: await readAsBase64(file) } };
+\`\`\`json
+{
+  "date": "作業日 YYYY-MM-DD",
+  "odometer": 走行距離の整数 または null,
+  "shop": "店舗・工場名",
+  "items": [
+    {
+      "content": "メンテナンス内容",
+      "parts": "品名 規格 品番 数量、品名 規格 品番 数量",
+      "partsCost": 部品代の整数 または null,
+      "laborCost": 工賃の整数 または null,
+      "note": "補足"
     }
-    if (!file.type.startsWith('image/')) throw new Error(file.name + ' は画像でも PDF でもありません');
-    const dataUrl = await App.resizeImage(file, IMAGE_MAX, 0.9);
-    return { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: dataUrl.split(',')[1] } };
+  ]
+}
+\`\`\`
+（上は形の説明です。値は書類から読み取ったものに置き換えてください）`;
+
+  // 登録済みの名前を添えて、同じ作業・部品は同じ表記にそろえてもらう（間隔分析と部品リストのため）
+  function buildPrompt() {
+    const contents = App.contentNames();
+    const parts = App.partNames().slice(0, 80);
+    const extra = [];
+    if (contents.length) extra.push('## 登録済みのメンテナンス内容\n同じ作業はこの表記に合わせてください。\n' + contents.map((c) => '- ' + c).join('\n'));
+    if (parts.length) extra.push('## 登録済みの使用部品\n同じ部品はこの表記に合わせてください。\n' + parts.map((p) => '- ' + p).join('\n'));
+    return [RULES].concat(extra).join('\n\n');
   }
 
-  // ---------- 読み取り ----------
+  // ---------- 1. 指示文をコピー ----------
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+      // file:// で開いた場合など、Clipboard API が使えないときは選択してコピーする
+      const ta = $('#promptText');
+      ta.closest('details').open = true;
+      ta.focus();
+      ta.select();
+      try { return document.execCommand('copy'); } catch (e2) { return false; }
+    }
+  }
+
+  $('#promptCopyBtn').addEventListener('click', async () => {
+    const text = buildPrompt();
+    $('#promptText').value = text;
+    const ok = await copyText(text);
+    $('#promptCopyStatus').textContent = ok
+      ? 'コピーしました。Claude アプリに貼り付けてください。'
+      : 'コピーできませんでした。下の指示文を選択してコピーしてください。';
+    if (!ok) $('#promptText').closest('details').open = true;
+  });
+
+  // ---------- 3. 返答を貼り付けて取り込む ----------
   function setStatus(text, isError) {
     const el = $('#scanStatus');
     el.textContent = text;
     el.classList.toggle('error', !!isError);
   }
 
-  function errorMessage(err) {
-    const A = SDK.Anthropic;
-    if (err instanceof A.AuthenticationError) return 'API キーが正しくありません。キーを確認して保存し直してください。';
-    if (err instanceof A.PermissionDeniedError) return 'この API キーではこのモデルを使えません。Anthropic Console でキーの権限を確認してください。';
-    if (err instanceof A.RateLimitError) return '利用上限に達しました。しばらく待ってからもう一度読み取ってください。';
-    if (err instanceof A.BadRequestError) return '書類を送れませんでした（' + err.message + '）。ファイルが大きすぎる場合は枚数を減らしてください。';
-    if (err instanceof A.APIConnectionError) return 'Anthropic の API に接続できませんでした。インターネット接続を確認してください。';
-    if (err instanceof A.APIError) return 'API エラー（' + err.status + '）: ' + err.message;
-    return err.message || String(err);
-  }
-
-  async function analyze() {
-    const client = new SDK.Anthropic({ apiKey: getKey(), dangerouslyAllowBrowser: true });
-    const blocks = [];
-    for (const f of files) blocks.push(await toContentBlock(f));
-
-    // 既存の名前を渡し、同じ作業・部品は同じ表記にそろえてもらう（間隔分析と部品リストのため）
-    const contents = App.contentNames();
-    const parts = App.partNames();
-    const hint = [
-      '添付した書類を読み取ってください。',
-      contents.length ? '既に登録されているメンテナンス内容: ' + contents.join(' / ') + '\n同じ作業はこの表記に合わせてください。' : '',
-      parts.length ? '既に登録されている使用部品: ' + parts.slice(0, 80).join(' / ') + '\n同じ部品はこの表記に合わせてください。' : '',
-    ].filter(Boolean).join('\n\n');
-
-    const response = await client.beta.messages.parse({
-      model: MODEL,
-      max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'medium', format: SDK.jsonSchemaOutputFormat(SCHEMA) },
-      system: SYSTEM_PROMPT,
-      messages: [{ role: 'user', content: [...blocks, { type: 'text', text: hint }] }],
-    });
-
-    if (response.stop_reason === 'refusal') throw new Error('この書類は読み取れませんでした。別の写真で試してください。');
-    if (response.stop_reason === 'max_tokens') throw new Error('書類の量が多すぎて途中で止まりました。ページを分けて読み取ってください。');
-    if (!response.parsed_output) throw new Error('読み取り結果を解釈できませんでした。もう一度試してください。');
-    return response.parsed_output;
-  }
-
-  $('#scanRunBtn').addEventListener('click', async () => {
-    const btn = $('#scanRunBtn');
-    btn.disabled = true;
-    setStatus('読み取り中です（数十秒かかることがあります）…');
-    try {
-      const result = await analyze();
-      renderResult(result);
-      setStatus(result.items.length ? `${result.items.length} 件の作業を読み取りました。` : '作業を読み取れませんでした。', !result.items.length);
-    } catch (err) {
-      setStatus(errorMessage(err), true);
-    } finally {
-      updateRunButton();
+  $('#pasteImportBtn').addEventListener('click', () => {
+    const text = $('#pasteText').value;
+    if (!text.trim()) {
+      setStatus('Claude の返答を貼り付けてください。', true);
+      $('#pasteText').focus();
+      return;
     }
+    let result;
+    try {
+      result = A.parseScanResult(text);
+    } catch (err) {
+      setStatus(err.message, true);
+      $('#scanResult').hidden = true;
+      return;
+    }
+    renderResult(result);
+    if (result.items.length) setStatus(`${result.items.length} 件の作業を取り込みました。下で確認してください。`);
+    else setStatus('作業が 1 件も見つかりませんでした。Claude の返答を確認してください。', true);
   });
 
   // ---------- 結果の確認と登録 ----------
@@ -194,9 +126,9 @@
   }
 
   function renderResult(result) {
-    $('#scanDate').value = /^\d{4}-\d{2}-\d{2}$/.test(result.date) ? result.date : App.today();
+    $('#scanDate').value = result.date || App.today();
     $('#scanOdometer').value = result.odometer ?? '';
-    $('#scanShop').value = result.shop || '';
+    $('#scanShop').value = result.shop;
     fillDatalist('#scanContentList', App.contentNames());
     fillDatalist('#scanPartsList', App.partNames());
 
@@ -218,6 +150,7 @@
     });
     $('#scanAll').checked = true;
     $('#scanResult').hidden = !result.items.length;
+    if (result.items.length) $('#scanResult').scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   $('#scanAll').addEventListener('change', (e) => {
@@ -261,22 +194,15 @@
   });
 
   function resetDialog() {
-    files = [];
-    $('#scanFiles').value = '';
-    $('#scanFileNames').textContent = '';
+    $('#pasteText').value = '';
     $('#scanBody').innerHTML = '';
     $('#scanResult').hidden = true;
+    $('#promptCopyStatus').textContent = '';
     setStatus('');
-    updateRunButton();
   }
 
   $('#scanOpenBtn').addEventListener('click', () => {
-    renderKey();
+    $('#promptText').value = buildPrompt();
     $('#scanDialog').showModal();
   });
-
-  if (!SDK) {
-    $('#scanOpenBtn').disabled = true;
-    $('#scanOpenBtn').title = 'vendor/anthropic-sdk.min.js を読み込めませんでした';
-  }
 })();

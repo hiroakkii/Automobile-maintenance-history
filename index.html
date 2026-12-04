@@ -175,37 +175,42 @@
     </section>
   </main>
 
-  <!-- 写真・PDF からの読み取り（Claude API） -->
+  <!-- 写真・PDF からの読み取り（Claude アプリで読み取り、結果を貼り付ける） -->
   <dialog id="scanDialog" aria-labelledby="scanTitle">
     <form method="dialog" class="scan-head">
       <h2 id="scanTitle">明細書の写真から読み取り</h2>
-      <button type="submit" class="small" aria-label="閉じる">閉じる</button>
+      <button type="submit" class="small">閉じる</button>
     </form>
 
-    <section class="scan-step">
-      <h3>Anthropic API キー</h3>
-      <p class="hint" id="apiKeyStatus"></p>
-      <div class="scan-key" id="apiKeyEdit">
-        <input type="password" id="apiKeyInput" autocomplete="off" placeholder="sk-ant-…">
-        <button type="button" id="apiKeySave">保存</button>
-        <button type="button" id="apiKeyClear" class="danger">削除</button>
-      </div>
-    </section>
+    <ol class="scan-steps">
+      <li class="scan-step">
+        <h3>指示文をコピー</h3>
+        <p class="hint">Claude に渡す指示文です。登録済みのメンテナンス内容・部品名も入っているので、同じ表記にそろえて読み取ってくれます。</p>
+        <div class="toolbar">
+          <button type="button" id="promptCopyBtn" class="primary">指示文をコピー</button>
+          <span id="promptCopyStatus" role="status" class="hint"></span>
+        </div>
+        <details class="prompt-view">
+          <summary>指示文を表示</summary>
+          <textarea id="promptText" readonly rows="10"></textarea>
+        </details>
+      </li>
 
-    <section class="scan-step">
-      <h3>読み取る書類</h3>
-      <p class="hint">整備明細書・請求書・領収書・整備記録簿などの写真か PDF を選んでください。複数ページはまとめて選べます。</p>
-      <div class="toolbar">
-        <label class="file-btn">写真・PDF を選ぶ
-          <input type="file" id="scanFiles" accept="image/*,application/pdf" multiple>
-        </label>
-        <span id="scanFileNames" class="hint"></span>
-      </div>
-      <div class="toolbar scan-run">
-        <button type="button" id="scanRunBtn" class="primary" disabled>読み取る</button>
-        <span id="scanStatus" role="status"></span>
-      </div>
-    </section>
+      <li class="scan-step">
+        <h3>Claude アプリで読み取る</h3>
+        <p class="hint">Claude アプリ（スマホ・パソコン・claude.ai）で新しいチャットを開き、整備明細書・請求書・領収書などの写真か PDF を添付して、コピーした指示文を貼り付けて送ってください。複数ページはまとめて添付できます。</p>
+      </li>
+
+      <li class="scan-step">
+        <h3>Claude の返答を貼り付け</h3>
+        <p class="hint">返答をまるごとコピーして貼り付けてください（前後に説明文が付いていても構いません）。</p>
+        <textarea id="pasteText" rows="6" placeholder="ここに Claude の返答を貼り付け"></textarea>
+        <div class="toolbar scan-run">
+          <button type="button" id="pasteImportBtn" class="primary">取り込む</button>
+          <span id="scanStatus" role="status"></span>
+        </div>
+      </li>
+    </ol>
 
     <section class="scan-step" id="scanResult" hidden>
       <h3>読み取り結果を確認</h3>
@@ -240,7 +245,6 @@
 
   <script src="js/analysis.js"></script>
   <script src="js/app.js"></script>
-  <script src="vendor/anthropic-sdk.min.js"></script>
   <script src="js/scan.js"></script>
 </body>
 </html>
