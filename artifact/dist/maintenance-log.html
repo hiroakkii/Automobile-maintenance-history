@@ -1,0 +1,2716 @@
+<title>整備記録帳</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
+<style>
+/*
+VOICE: 整備工場の記録簿のように、落ち着いた事務的な言葉。手順は短く、数字は正確に。
+IDEA: 罫線で区切った帳簿の紙面。強い表現は上段のナンバープレートだけに使う。
+PICTURE: 薄い緑がかった紙に、深緑の罫と見出し。白地緑字のナンバープレート。
+COLOUR: 紙 #eef1ee / 墨 #16201b / 深緑 #1b5e3b / 警告 #b3372c。ダークでは暗い紙に明るい緑。
+TYPE: BIZ UDPGothic（読みやすさ優先のUDフォント）。数字は等幅表示。
+LAYOUT: 上段に車両（写真・ナンバー・要点）、下に帳簿シートを縦に並べる。表は横スクロール。
+*/
+:root {
+  color-scheme: light;
+  --paper: #eef1ee;
+  --sheet: #fbfcfa;
+  --ink: #16201b;
+  --muted: #5a685f;
+  --rule: #c8d0ca;
+  --rule-strong: #8d9a92;
+  --green: #1b5e3b;
+  --green-ink: #ffffff;
+  --green-tint: #e2eee6;
+  --alert: #b3372c;
+  --plate-bg: #ffffff;
+  --head-bg: #1b5e3b;
+  --head-fg: #ffffff;
+  --backdrop: rgb(0 0 0 / 0.45);
+
+  --step-0: 0.875rem;
+  --step-1: 1rem;
+  --step-2: 1.25rem;
+  --step-3: 1.75rem;
+  --gutter-l: max(5vw, 16px, env(safe-area-inset-left));
+  --gutter-r: max(5vw, 16px, env(safe-area-inset-right));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #111613;
+    --sheet: #18201c;
+    --ink: #e7ede9;
+    --muted: #9aa8a0;
+    --rule: #2d3a33;
+    --rule-strong: #4c5d54;
+    --green: #5fb68a;
+    --green-ink: #0f1a14;
+    --green-tint: #1d2c24;
+    --alert: #f08174;
+    --plate-bg: #f4f7f4;
+    --head-bg: #0c2a1b;
+    --head-fg: #e7ede9;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #111613;
+  --sheet: #18201c;
+  --ink: #e7ede9;
+  --muted: #9aa8a0;
+  --rule: #2d3a33;
+  --rule-strong: #4c5d54;
+  --green: #5fb68a;
+  --green-ink: #0f1a14;
+  --green-tint: #1d2c24;
+  --alert: #f08174;
+  --plate-bg: #f4f7f4;
+  --head-bg: #0c2a1b;
+  --head-fg: #e7ede9;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  font-family: "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  font-size: var(--step-0);
+  line-height: 1.65;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+h1, h2, h3 { margin: 0; line-height: 1.3; font-weight: 700; }
+h2 { font-size: var(--step-2); }
+h3 { font-size: var(--step-1); margin: 28px 0 8px; }
+
+/* ---------- ヘッダー ---------- */
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px var(--gutter-r) 10px var(--gutter-l);
+  background: var(--head-bg);
+  color: var(--head-fg);
+}
+.app-header h1 { font-size: var(--step-1); letter-spacing: 0.04em; }
+.vehicle-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vehicle-switch select { max-width: 60vw; }
+.app-header select, .app-header button {
+  background: transparent;
+  color: inherit;
+  border-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+.app-header select option { color: #16201b; background: #fff; }
+.app-header button.danger { color: inherit; }
+.app-header button:hover:not(:disabled) { background: color-mix(in srgb, currentColor 14%, transparent); }
+
+.banner {
+  margin: 0;
+  padding: 8px var(--gutter-r) 8px var(--gutter-l);
+  background: var(--green-tint);
+  color: var(--ink);
+  border-bottom: 1px solid var(--rule);
+}
+.banner.error { background: color-mix(in srgb, var(--alert) 14%, var(--sheet)); color: var(--ink); }
+
+main { max-width: calc(1200px + 10vw); margin: 0 auto; padding: 20px var(--gutter-r) 48px var(--gutter-l); }
+main[inert] { opacity: 0.6; }
+
+/* ---------- 車両（ナンバープレート） ---------- */
+.vehicle { padding: 8px 0 24px; }
+.vehicle-top { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px; }
+
+.photo { flex: none; width: 240px; margin: 0; }
+.photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--rule-strong);
+  background: var(--sheet);
+}
+.photo-empty {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border: 2px dashed var(--rule-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+.photo-empty:hover:not(:disabled) { border-color: var(--green); color: var(--green); background: var(--green-tint); }
+.photo-actions { display: flex; gap: 8px; margin-top: 6px; }
+
+.plate {
+  --plate-w: 264px;
+  position: relative;
+  flex: none;
+  width: var(--plate-w);
+  aspect-ratio: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  background: var(--plate-bg);
+  color: #1b5e3b;
+  border: 2px solid #1b5e3b;
+  border-radius: 9px;
+  box-shadow: 0 0 0 5px var(--plate-bg), 0 0 0 6px color-mix(in srgb, var(--ink) 25%, transparent);
+  font-weight: 700;
+  text-align: center;
+  overflow: hidden;
+}
+.plate::before, .plate::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, #1b5e3b 35%, #fff);
+}
+.plate::before { left: 9px; }
+.plate::after { right: 9px; }
+.plate-region { font-size: 1.35rem; letter-spacing: 0.08em; line-height: 1.1; min-height: 1.1em; }
+.plate-serial {
+  font-size: 2.6rem;
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.plate.is-empty { color: #7d8c83; border-color: #7d8c83; border-style: dashed; }
+.plate.is-empty .plate-serial { font-size: 1.05rem; font-weight: 400; letter-spacing: 0; }
+
+.vehicle-name { min-width: 0; flex: 1 1 320px; }
+.vehicle-name h2 { font-size: var(--step-3); margin-bottom: 10px; overflow-wrap: anywhere; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; }
+.facts div { min-width: 120px; }
+.facts dt { font-size: 0.75rem; color: var(--muted); }
+.facts dd { margin: 0; font-size: var(--step-1); font-weight: 600; font-variant-numeric: tabular-nums; }
+.facts dd.alert { color: var(--alert); }
+
+.vehicle-edit { margin-top: 20px; border-top: 1px solid var(--rule); padding-top: 10px; }
+.vehicle-edit summary { cursor: pointer; color: var(--muted); width: fit-content; padding: 2px 0; }
+.vehicle-edit summary:hover { color: var(--ink); }
+.vehicle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
+  gap: 12px 20px;
+  margin-top: 12px;
+}
+.vehicle-grid label { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 0.8rem; }
+.vehicle-grid label.wide { grid-column: 1 / -1; }
+.vehicle-grid input { color: var(--ink); width: 100%; }
+
+/* ---------- セクション（帳簿の1ページ） ---------- */
+.sheet {
+  background: var(--sheet);
+  border-top: 3px solid var(--green);
+  border-bottom: 1px solid var(--rule);
+  padding: 18px 20px 20px;
+  margin-bottom: 28px;
+}
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+.sheet > h2 { margin-bottom: 14px; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.toolbar label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.toolbar select { color: var(--ink); max-width: 100%; }
+
+/* ---------- フォーム部品 ---------- */
+input, select, button, textarea {
+  font: inherit;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  padding: 6px 8px;
+  min-height: 34px;
+}
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible, textarea:focus-visible, a:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.app-header select:focus-visible, .app-header button:focus-visible { outline-color: #fff; }
+
+button { cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { background: var(--green-tint); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.primary { background: var(--green); color: var(--green-ink); border-color: var(--green); font-weight: 700; }
+button.primary:hover:not(:disabled) { background: var(--green); filter: brightness(1.12); }
+button.danger { color: var(--alert); border-color: var(--alert); background: transparent; }
+button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--alert) 12%, transparent); }
+button.small { padding: 2px 8px; min-height: 28px; font-size: 0.8rem; }
+
+.file-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 34px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  padding: 6px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.file-btn.primary { background: var(--green); color: var(--green-ink); border-color: var(--green); font-weight: 700; }
+.file-btn:hover { background: var(--green-tint); }
+.file-btn.primary:hover { background: var(--green); filter: brightness(1.12); }
+.file-btn:focus-within { outline: 2px solid var(--green); outline-offset: 1px; }
+.file-btn input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; padding: 0; }
+
+.hint { color: var(--muted); font-size: 0.8rem; margin: 10px 0 0; max-width: 70ch; }
+.status { color: var(--muted); }
+.status.error { color: var(--alert); }
+
+/* ---------- 表 ---------- */
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 5px 8px; text-align: left; vertical-align: middle; }
+td { border-bottom: 1px solid var(--rule); }
+thead th {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  border-bottom: 2px solid var(--rule-strong);
+}
+tfoot th { border-top: 2px solid var(--rule-strong); padding-top: 8px; font-variant-numeric: tabular-nums; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.right { text-align: right; }
+td.total { font-weight: 700; }
+
+#recordTable { min-width: 1180px; }
+#recordTable th[data-sort] { cursor: pointer; user-select: none; }
+#recordTable th[data-sort]:hover { color: var(--ink); }
+#recordTable th.sorted-asc, #recordTable th.sorted-desc { color: var(--green); }
+#recordTable th.sorted-asc::after { content: " ▲"; font-size: 0.7em; }
+#recordTable th.sorted-desc::after { content: " ▼"; font-size: 0.7em; }
+#recordTable th:nth-child(1) { width: 150px; }
+#recordTable th:nth-child(2) { width: 110px; }
+#recordTable th:nth-child(3), #recordTable th:nth-child(4) { width: 190px; }
+#recordTable th:nth-child(5), #recordTable th:nth-child(6), #recordTable th:nth-child(7) { width: 100px; }
+#recordTable th:nth-child(8) { min-width: 150px; }
+#recordTable th:nth-child(9) { width: 64px; }
+#recordTable th:nth-child(10) { width: 64px; }
+
+/* 登録済みの行は罫線上の文字のように見せ、触れたときだけ入力欄になる */
+#recordBody td input, #recordBody td select {
+  width: 100%;
+  border-color: transparent;
+  background: transparent;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+#recordBody td input:hover, #recordBody td select:hover { border-color: var(--rule-strong); }
+#recordBody td input:focus-visible, #recordBody td select:focus-visible { background: var(--sheet); }
+#recordBody td input[type="number"], #recordTable .input-row td input[type="number"] { text-align: right; }
+
+.input-row td { background: var(--green-tint); border-bottom: 2px solid var(--green); }
+.input-row td:first-child { box-shadow: inset 4px 0 0 var(--green); }
+.input-row td input, .input-row td select { width: 100%; }
+
+.picker { display: flex; flex-direction: column; gap: 3px; min-width: 150px; }
+.picker select, .picker input { width: 100%; }
+
+.doc-btn { font-variant-numeric: tabular-nums; }
+.doc-btn.none { color: var(--muted); border-style: dashed; }
+
+tr.empty td { color: var(--muted); text-align: center; padding: 22px 8px; }
+
+/* ---------- 間隔分析 ---------- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  margin: 14px 0 18px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.stat { padding: 10px 14px; border-left: 1px solid var(--rule); }
+.stat:first-child { border-left: 0; padding-left: 0; }
+.stat-label { display: block; font-size: 0.75rem; color: var(--muted); }
+.stat-value { font-size: var(--step-1); white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+#summaryTable a { color: var(--green); font-weight: 600; }
+#summaryTable a:hover { text-decoration-thickness: 2px; }
+
+/* ---------- データ ---------- */
+.meter { margin-top: 14px; max-width: 480px; }
+.meter-bar { height: 8px; background: var(--rule); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+.meter-bar span { display: block; height: 100%; width: 0; background: var(--green); }
+
+/* ---------- ダイアログ ---------- */
+dialog {
+  width: min(1040px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0 20px 20px;
+  border: 0;
+  border-top: 3px solid var(--green);
+  border-radius: 6px;
+  background: var(--sheet);
+  color: var(--ink);
+}
+dialog::backdrop { background: var(--backdrop); }
+dialog.narrow { width: min(460px, calc(100vw - 24px)); padding-top: 18px; }
+.dialog-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0 10px;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--rule);
+  z-index: 1;
+}
+.dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+#confirmText { margin: 0; white-space: pre-line; }
+
+.scan-step { padding: 4px 0 14px; border-bottom: 1px solid var(--rule); }
+.scan-step:last-child { border-bottom: 0; }
+.scan-step h3 { margin-top: 14px; }
+.scan-steps { margin: 0; padding-left: 1.4em; }
+.scan-steps > li::marker { font-weight: 700; color: var(--green); }
+.scan-steps h3 { display: inline-block; }
+.scan-run { margin-top: 10px; }
+
+.file-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.file-list li {
+  position: relative;
+  width: 120px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 4px;
+  font-size: 0.75rem;
+}
+.file-list .thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  background: var(--green-tint);
+  color: var(--green);
+  font-weight: 700;
+  border-radius: 2px;
+}
+.file-list .fname { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.file-list button { position: absolute; top: 6px; right: 6px; min-height: 0; padding: 0 6px; line-height: 1.5; }
+
+.scan-common { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 10px 0 12px; }
+.scan-common label { display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; color: var(--muted); }
+.scan-common input { color: var(--ink); }
+#scanTable { min-width: 860px; }
+#scanTable td input:not([type="checkbox"]) { width: 100%; }
+#scanTable td input[type="number"] { text-align: right; }
+#scanTable th:first-child, #scanTable td:first-child { width: 36px; text-align: center; }
+#scanTable th:nth-child(3) { width: 36%; }
+#scanTable th:nth-child(4), #scanTable th:nth-child(5) { width: 110px; }
+input[type="checkbox"] { min-height: 0; width: 18px; height: 18px; vertical-align: middle; }
+.check-label { display: inline-flex; align-items: center; gap: 6px; }
+
+.paste-box textarea { display: block; width: 100%; margin-top: 8px; font-size: 0.85rem; resize: vertical; }
+.paste-box summary { cursor: pointer; color: var(--muted); width: fit-content; }
+
+.doc-view { display: grid; gap: 16px; margin-top: 14px; }
+.doc-view figure { margin: 0; }
+.doc-view img { display: block; max-width: 100%; height: auto; border: 1px solid var(--rule); }
+.doc-view figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 0.8rem; }
+.doc-view a { color: var(--green); font-weight: 600; }
+.pdf-card { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--rule); border-radius: 4px; }
+.pdf-card .tag { font-weight: 700; color: var(--green); }
+
+@media (max-width: 640px) {
+  .sheet { padding: 14px 12px 16px; }
+  .plate { --plate-w: 100%; max-width: 300px; }
+  .photo { width: 100%; max-width: 300px; }
+  .vehicle-name h2 { font-size: var(--step-2); }
+  .stat { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); }
+  .stat:first-child { border-top: 0; }
+  dialog { padding: 0 12px 16px; }
+  #searchText { width: 100%; }
+}
+
+@media print {
+  .app-header, .toolbar, .input-row, button, .hint, .vehicle-edit, .banner { display: none !important; }
+  .sheet { border-top-color: #000; }
+}
+
+#searchText { width: 200px; }
+
+</style>
+
+<header class="app-header">
+  <h1>整備記録帳</h1>
+  <div class="vehicle-switch">
+    <label for="vehicleSelect">車両</label>
+    <select id="vehicleSelect"></select>
+    <button type="button" id="addVehicleBtn">＋ 車両追加</button>
+    <button type="button" id="deleteVehicleBtn" class="danger">車両削除</button>
+  </div>
+</header>
+<p class="banner" id="banner" role="status">読み込み中…</p>
+
+<main id="main" inert>
+  <!-- 上段：車両の基本情報 -->
+  <section class="vehicle" aria-labelledby="vehicleTitle">
+    <div class="vehicle-top">
+      <figure class="photo">
+        <img id="photoImg" alt="車体の写真" hidden>
+        <button type="button" id="photoPick" class="photo-empty">車体の写真を登録</button>
+        <div class="photo-actions" id="photoActions" hidden>
+          <button type="button" id="photoChange" class="small">変更</button>
+          <button type="button" id="photoRemove" class="small danger">削除</button>
+        </div>
+        <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+      </figure>
+      <div class="plate" id="plateView" role="img" aria-label="登録番号">
+        <span class="plate-region"></span>
+        <span class="plate-serial"></span>
+      </div>
+      <div class="vehicle-name">
+        <h2 id="vehicleTitle"></h2>
+        <dl class="facts">
+          <div><dt>型式</dt><dd id="factModel"></dd></div>
+          <div><dt>初度登録</dt><dd id="factFirstReg"></dd></div>
+          <div><dt>車検満了</dt><dd id="factInspection"></dd></div>
+        </dl>
+      </div>
+    </div>
+    <details class="vehicle-edit" open>
+      <summary>車両情報を編集</summary>
+      <form id="vehicleForm" class="vehicle-grid">
+        <label>車名<input name="name" placeholder="例: プリウス"></label>
+        <label>メーカー<input name="maker" placeholder="例: トヨタ"></label>
+        <label>型式<input name="model" placeholder="例: DAA-ZVW30"></label>
+        <label>初度登録年月<input name="firstRegistration" type="month"></label>
+        <label>登録番号（ナンバー）<input name="plate" placeholder="例: 品川 300 あ 12-34"></label>
+        <label>車台番号<input name="vin" placeholder="例: ZVW30-1234567"></label>
+        <label>原動機の型式<input name="engine" placeholder="例: 2ZR"></label>
+        <label>購入日<input name="purchaseDate" type="date"></label>
+        <label>購入時走行距離 (km)<input name="purchaseOdometer" type="number" min="0" step="1"></label>
+        <label>車検満了日<input name="inspectionExpiry" type="date"></label>
+        <label class="wide">メモ<input name="memo" placeholder="色、グレードなど"></label>
+      </form>
+      <p class="hint">入力内容は自動で保存されます。</p>
+    </details>
+  </section>
+
+  <!-- メンテナンス履歴 -->
+  <section class="sheet">
+    <div class="section-head">
+      <h2>メンテナンス履歴</h2>
+      <div class="toolbar">
+        <label>検索
+          <input type="search" id="searchText" placeholder="部品名・品番・内容など">
+        </label>
+        <label>内容で絞り込み
+          <select id="filterContent"><option value="">（すべて）</option></select>
+        </label>
+        <label>並び替え
+          <select id="sortSelect">
+            <option value="date:desc">日付（新しい順）</option>
+            <option value="date:asc">日付（古い順）</option>
+            <option value="content:asc">メンテナンス内容（昇順）</option>
+            <option value="content:desc">メンテナンス内容（降順）</option>
+            <option value="odometer:asc">走行距離（少ない順）</option>
+            <option value="odometer:desc">走行距離（多い順）</option>
+            <option value="total:desc">合計金額（高い順）</option>
+          </select>
+        </label>
+        <button type="button" id="scanOpenBtn">写真・PDFから読み取り</button>
+        <button type="button" id="exportExcelBtn" class="primary">Excel出力</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table id="recordTable">
+        <thead>
+          <tr>
+            <th data-sort="date">日付</th>
+            <th data-sort="odometer">走行距離 (km)</th>
+            <th data-sort="content">メンテナンス内容</th>
+            <th data-sort="parts">使用部品</th>
+            <th data-sort="partsCost">部品代 (円)</th>
+            <th data-sort="laborCost">工賃 (円)</th>
+            <th data-sort="total">合計 (円)</th>
+            <th data-sort="note">備考</th>
+            <th>書類</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="input-row" id="inputRow">
+            <td><input data-f="date" type="date" aria-label="日付"></td>
+            <td><input data-f="odometer" type="number" min="0" step="1" placeholder="km" aria-label="走行距離"></td>
+            <td data-slot="content"></td>
+            <td data-slot="parts"></td>
+            <td><input data-f="partsCost" type="number" min="0" step="1" placeholder="0" aria-label="部品代"></td>
+            <td><input data-f="laborCost" type="number" min="0" step="1" placeholder="0" aria-label="工賃"></td>
+            <td class="num" id="inputTotal">0</td>
+            <td><input data-f="note" placeholder="店舗など" aria-label="備考"></td>
+            <td></td>
+            <td><button type="button" id="addRecordBtn" class="primary">追加</button></td>
+          </tr>
+        </tbody>
+        <tbody id="recordBody"></tbody>
+        <tfoot>
+          <tr>
+            <th colspan="4" class="right">合計（表示中 <span id="rowCount">0</span> 件）</th>
+            <th class="num" id="sumParts">0</th>
+            <th class="num" id="sumLabor">0</th>
+            <th class="num" id="sumTotal">0</th>
+            <th colspan="3"></th>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <p class="hint">セルを直接編集すると保存されます。見出しをクリックすると並び替えできます。「メンテナンス内容」「使用部品」は過去の入力からリストで選べ、リストにないものは「✎ 手入力…」で入力できます（使用部品は選んだメンテナンス内容で過去に使った部品が出ます）。「書類」から明細書の写真・PDF を見たり追加したりできます。</p>
+  </section>
+
+  <!-- 間隔分析 -->
+  <section class="sheet">
+    <h2>同じ内容のメンテナンス間隔</h2>
+    <div class="toolbar">
+      <label>メンテナンス内容
+        <select id="intervalContent"></select>
+      </label>
+    </div>
+    <div id="intervalDetail"></div>
+
+    <h3>内容別サマリー</h3>
+    <div class="table-wrap">
+      <table id="summaryTable">
+        <thead>
+          <tr>
+            <th>メンテナンス内容</th>
+            <th>回数</th>
+            <th>前回実施日</th>
+            <th>前回走行距離 (km)</th>
+            <th>平均間隔（期間）</th>
+            <th>平均間隔（距離 km）</th>
+            <th>前回からの経過</th>
+            <th>費用合計 (円)</th>
+          </tr>
+        </thead>
+        <tbody id="summaryBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sheet">
+    <h2>データ</h2>
+    <p class="hint">記録はあなたのアカウントに保存され、ほかの人には見えません。別のブラウザ・スマホからでも同じ記録を開けます。以前の HTML 版のバックアップ（JSON）を取り込むと、車両として追加されます。</p>
+    <div class="toolbar scan-run">
+      <button type="button" id="backupBtn">バックアップ（JSON）を保存</button>
+      <label class="file-btn">バックアップを取り込む
+        <input type="file" id="restoreInput" accept="application/json,.json">
+      </label>
+      <span id="dataStatus" class="status" role="status"></span>
+    </div>
+    <div class="meter" id="storageMeter" hidden>
+      <span id="storageText" class="hint"></span>
+      <div class="meter-bar"><span id="storageBar"></span></div>
+    </div>
+  </section>
+</main>
+
+<!-- 写真・PDF からの読み取り -->
+<dialog id="scanDialog" aria-labelledby="scanTitle">
+  <div class="dialog-head">
+    <h2 id="scanTitle">明細書の写真・PDF から読み取り</h2>
+    <button type="button" class="small" data-close>閉じる</button>
+  </div>
+
+  <ol class="scan-steps" id="scanSteps">
+    <li class="scan-step">
+      <h3>書類を選ぶ</h3>
+      <p class="hint">整備明細書・請求書・領収書・整備記録簿の写真か PDF を選んでください。1 回の整備分なら複数枚をまとめて選べます（最大 <span id="scanMax">5</span> ページ）。</p>
+      <div class="toolbar">
+        <label class="file-btn primary">写真・PDF を選ぶ
+          <input type="file" id="scanInput" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.pdf" multiple>
+        </label>
+        <span id="scanFileStatus" class="status" role="status"></span>
+      </div>
+      <ul class="file-list" id="scanFileList"></ul>
+    </li>
+    <li class="scan-step">
+      <h3>Claude で読み取る</h3>
+      <p class="hint">読み取りにはあなたの Claude の利用枠を使います。初回は利用の許可を求められます。30 秒〜1 分ほどかかります。</p>
+      <div class="toolbar scan-run">
+        <button type="button" id="scanReadBtn" class="primary" disabled>読み取る</button>
+        <button type="button" id="scanStopBtn" hidden>中止</button>
+        <span id="scanStatus" class="status" role="status"></span>
+      </div>
+    </li>
+  </ol>
+
+  <details class="paste-box scan-step" id="pasteBox" hidden>
+    <summary>Claude アプリで読み取って貼り付ける</summary>
+    <p class="hint">この画面から Claude を使えないときの方法です。下の指示文をコピーし、Claude アプリで書類の写真と一緒に送って、返答をまるごと下の欄に貼り付けてください。</p>
+    <textarea id="promptText" readonly rows="8"></textarea>
+    <textarea id="pasteText" rows="6" placeholder="ここに Claude の返答を貼り付け"></textarea>
+    <div class="toolbar scan-run">
+      <button type="button" id="pasteImportBtn" class="primary">取り込む</button>
+    </div>
+  </details>
+
+  <section class="scan-step" id="scanResult" hidden>
+    <h3>読み取り結果を確認</h3>
+    <p class="hint">AI の読み取りは間違えることがあります。書類と見比べて直してから登録してください。</p>
+    <div class="scan-common">
+      <label>日付<input type="date" id="scanDate"></label>
+      <label>走行距離 (km)<input type="number" id="scanOdometer" min="0" step="1"></label>
+      <label>店舗<input id="scanShop"></label>
+    </div>
+    <div class="table-wrap">
+      <table id="scanTable">
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="scanAll" checked aria-label="すべて選択"></th>
+            <th>メンテナンス内容</th>
+            <th>使用部品（品名・規格・品番）</th>
+            <th>部品代 (円)</th>
+            <th>工賃 (円)</th>
+            <th>備考</th>
+          </tr>
+        </thead>
+        <tbody id="scanBody"></tbody>
+      </table>
+    </div>
+    <datalist id="scanContentList"></datalist>
+    <datalist id="scanPartsList"></datalist>
+    <div class="toolbar scan-run">
+      <label class="check-label" id="scanKeepWrap"><input type="checkbox" id="scanKeep" checked> 書類を記録に添付して保存する</label>
+      <button type="button" id="scanRegisterBtn" class="primary">選んだ行を履歴に登録</button>
+      <span id="scanRegisterStatus" class="status" role="status"></span>
+    </div>
+  </section>
+</dialog>
+
+<!-- 書類の表示 -->
+<dialog id="docDialog" aria-labelledby="docTitle">
+  <div class="dialog-head">
+    <h2 id="docTitle">書類</h2>
+    <button type="button" class="small" data-close>閉じる</button>
+  </div>
+  <p class="hint" id="docRecordLabel"></p>
+  <div class="doc-view" id="docView"></div>
+  <div class="toolbar scan-run">
+    <label class="file-btn" id="docAddWrap">写真・PDF を追加
+      <input type="file" id="docAddInput" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.pdf" multiple>
+    </label>
+    <span id="docStatus" class="status" role="status"></span>
+  </div>
+</dialog>
+
+<!-- 確認 -->
+<dialog id="confirmDialog" class="narrow" aria-labelledby="confirmText">
+  <p id="confirmText"></p>
+  <div class="dialog-actions">
+    <button type="button" id="confirmCancel">キャンセル</button>
+    <button type="button" id="confirmOk" class="primary">OK</button>
+  </div>
+</dialog>
+
+<script>
+// 計算・集計ロジック（DOM に依存しない純粋関数）
+(function (root) {
+  'use strict';
+
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  function toNumber(v) {
+    if (v === '' || v === null || v === undefined) return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function recordTotal(r) {
+    return (toNumber(r.partsCost) || 0) + (toNumber(r.laborCost) || 0);
+  }
+
+  function parseDate(s) {
+    if (!s) return null;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return null;
+    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  }
+
+  function daysBetween(a, b) {
+    const da = parseDate(a);
+    const db = parseDate(b);
+    if (!da || !db) return null;
+    return Math.round((db - da) / DAY_MS);
+  }
+
+  // a から b までの暦上の年・月・日の差
+  function calendarDiff(a, b) {
+    const da = parseDate(a);
+    const db = parseDate(b);
+    if (!da || !db || db < da) return null;
+    // a に n ヶ月足した日（月末は丸める。例: 1/31 + 1ヶ月 = 2/28）
+    const addMonths = (n) => {
+      const y = da.getUTCFullYear();
+      const m = da.getUTCMonth() + n;
+      const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      return new Date(Date.UTC(y, m, Math.min(da.getUTCDate(), lastDay)));
+    };
+    let months = (db.getUTCFullYear() - da.getUTCFullYear()) * 12 + (db.getUTCMonth() - da.getUTCMonth());
+    if (addMonths(months) > db) months -= 1;
+    const days = Math.round((db - addMonths(months)) / DAY_MS);
+    return { years: Math.floor(months / 12), months: months % 12, days };
+  }
+
+  function formatPeriod(a, b) {
+    const diff = calendarDiff(a, b);
+    if (!diff) return '';
+    const parts = [];
+    if (diff.years) parts.push(diff.years + '年');
+    if (diff.months) parts.push(diff.months + 'ヶ月');
+    if (diff.days || parts.length === 0) parts.push(diff.days + '日');
+    return parts.join('');
+  }
+
+  // 日数を「約 n 年 m ヶ月」のような概算表記に
+  function formatDays(days) {
+    if (days === null || days === undefined || !Number.isFinite(days)) return '';
+    const totalMonths = Math.round(days / 30.4375);
+    if (totalMonths < 1) return Math.round(days) + '日';
+    const y = Math.floor(totalMonths / 12);
+    const m = totalMonths % 12;
+    return '約' + (y ? y + '年' : '') + (m ? m + 'ヶ月' : '') + '（' + Math.round(days) + '日）';
+  }
+
+  function compareRecordsChronologically(a, b) {
+    const da = a.date || '';
+    const db = b.date || '';
+    if (da !== db) return da < db ? -1 : 1;
+    return (toNumber(a.odometer) || 0) - (toNumber(b.odometer) || 0);
+  }
+
+  function normalizeContent(s) {
+    return String(s || '').trim();
+  }
+
+  // 同じメンテナンス内容の記録を時系列に並べ、前回からの期間・距離を付ける
+  function intervalsFor(records, content) {
+    const key = normalizeContent(content);
+    const list = records
+      .filter((r) => normalizeContent(r.content) === key)
+      .slice()
+      .sort(compareRecordsChronologically);
+
+    const rows = list.map((r, i) => {
+      const prev = i > 0 ? list[i - 1] : null;
+      const odo = toNumber(r.odometer);
+      const prevOdo = prev ? toNumber(prev.odometer) : null;
+      return {
+        record: r,
+        days: prev ? daysBetween(prev.date, r.date) : null,
+        period: prev ? formatPeriod(prev.date, r.date) : '',
+        distance: prev && odo !== null && prevOdo !== null ? odo - prevOdo : null,
+      };
+    });
+
+    const dayVals = rows.map((x) => x.days).filter((v) => v !== null);
+    const distVals = rows.map((x) => x.distance).filter((v) => v !== null);
+    const avg = (arr) => (arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : null);
+
+    return {
+      content: key,
+      rows,
+      count: list.length,
+      avgDays: avg(dayVals),
+      minDays: dayVals.length ? Math.min(...dayVals) : null,
+      maxDays: dayVals.length ? Math.max(...dayVals) : null,
+      avgDistance: avg(distVals),
+      minDistance: distVals.length ? Math.min(...distVals) : null,
+      maxDistance: distVals.length ? Math.max(...distVals) : null,
+      totalCost: list.reduce((s, r) => s + recordTotal(r), 0),
+      last: list.length ? list[list.length - 1] : null,
+    };
+  }
+
+  function uniqueContents(records) {
+    const set = new Set();
+    records.forEach((r) => {
+      const c = normalizeContent(r.content);
+      if (c) set.add(c);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'ja'));
+  }
+
+  // 検索用に全角・半角や大文字・小文字の違いをならす
+  function normalizeForSearch(s) {
+    return String(s || '').normalize('NFKC').toLowerCase();
+  }
+
+  // 空白区切りのすべての語が、内容・使用部品・備考のどこかに含まれていれば一致
+  function matchesQuery(record, query) {
+    const terms = normalizeForSearch(query).split(/\s+/).filter(Boolean);
+    if (!terms.length) return true;
+    const text = normalizeForSearch([record.content, record.parts, record.note].join(' '));
+    return terms.every((t) => text.includes(t));
+  }
+
+  // Claude の返答（説明文やコードブロック付きでもよい）から読み取り結果を取り出す
+  function parseScanResult(text) {
+    const src = String(text || '');
+    const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(src);
+    let body = fenced ? fenced[1] : src;
+    const first = body.indexOf('{');
+    const last = body.lastIndexOf('}');
+    if (first < 0 || last < first) throw new Error('返答の中に読み取り結果（{ から始まる部分）が見つかりません。返答をまるごと貼り付けてください。');
+    body = body.slice(first, last + 1);
+
+    let data;
+    try {
+      data = JSON.parse(body);
+    } catch (e) {
+      throw new Error('読み取り結果の形式が崩れています。Claude に「JSON だけをもう一度出力して」と頼み、その返答を貼り付けてください。');
+    }
+
+    const str = (v) => (v === null || v === undefined ? '' : String(v).trim());
+    const num = (v) => {
+      if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v) : null;
+      const s = str(v).normalize('NFKC').replace(/[,円¥\s]|km/gi, '');
+      if (!s) return null;
+      const n = Number(s);
+      return Number.isFinite(n) ? Math.round(n) : null;
+    };
+    const date = (v) => {
+      const m = /^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/.exec(str(v).normalize('NFKC'));
+      return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
+    };
+
+    const items = (Array.isArray(data.items) ? data.items : [])
+      .filter((it) => it && typeof it === 'object')
+      .map((it) => ({
+        content: str(it.content),
+        parts: str(it.parts),
+        partsCost: num(it.partsCost),
+        laborCost: num(it.laborCost),
+        note: str(it.note),
+      }))
+      .filter((it) => it.content || it.parts);
+
+    return { date: date(data.date), odometer: num(data.odometer), shop: str(data.shop), items };
+  }
+
+  // 指定した内容で過去に使った部品（新しく使った順）。content が空なら全部品
+  function partsFor(records, content) {
+    const key = normalizeContent(content);
+    const list = records
+      .filter((r) => normalizeContent(r.parts) && (!key || normalizeContent(r.content) === key))
+      .sort((a, b) => -compareRecordsChronologically(a, b));
+    const seen = new Set();
+    const out = [];
+    list.forEach((r) => {
+      const p = normalizeContent(r.parts);
+      if (!seen.has(p)) {
+        seen.add(p);
+        out.push(p);
+      }
+    });
+    return out;
+  }
+
+  function latestOdometer(records) {
+    let max = null;
+    records.forEach((r) => {
+      const v = toNumber(r.odometer);
+      if (v !== null && (max === null || v > max)) max = v;
+    });
+    return max;
+  }
+
+  function summarize(records, today) {
+    const currentOdo = latestOdometer(records);
+    return uniqueContents(records).map((c) => {
+      const info = intervalsFor(records, c);
+      const lastOdo = info.last ? toNumber(info.last.odometer) : null;
+      return Object.assign(info, {
+        sinceDays: info.last ? daysBetween(info.last.date, today) : null,
+        sincePeriod: info.last ? formatPeriod(info.last.date, today) : '',
+        sinceDistance: currentOdo !== null && lastOdo !== null ? currentOdo - lastOdo : null,
+      });
+    });
+  }
+
+  const SORTERS = {
+    date: (a, b) => compareRecordsChronologically(a, b),
+    odometer: (a, b) => (toNumber(a.odometer) ?? -1) - (toNumber(b.odometer) ?? -1),
+    content: (a, b) =>
+      normalizeContent(a.content).localeCompare(normalizeContent(b.content), 'ja') ||
+      compareRecordsChronologically(a, b),
+    parts: (a, b) => String(a.parts || '').localeCompare(String(b.parts || ''), 'ja'),
+    partsCost: (a, b) => (toNumber(a.partsCost) || 0) - (toNumber(b.partsCost) || 0),
+    laborCost: (a, b) => (toNumber(a.laborCost) || 0) - (toNumber(b.laborCost) || 0),
+    total: (a, b) => recordTotal(a) - recordTotal(b),
+    note: (a, b) => String(a.note || '').localeCompare(String(b.note || ''), 'ja'),
+  };
+
+  function sortRecords(records, key, dir) {
+    const cmp = SORTERS[key] || SORTERS.date;
+    const sign = dir === 'desc' ? -1 : 1;
+    // 内容で並べた場合も、同じ内容の中は日付の古い順を維持する
+    if (key === 'content') {
+      return records.slice().sort((a, b) =>
+        sign * normalizeContent(a.content).localeCompare(normalizeContent(b.content), 'ja') ||
+        compareRecordsChronologically(a, b));
+    }
+    return records.slice().sort((a, b) => sign * cmp(a, b) || compareRecordsChronologically(a, b));
+  }
+
+  const api = {
+    toNumber,
+    recordTotal,
+    daysBetween,
+    calendarDiff,
+    formatPeriod,
+    formatDays,
+    intervalsFor,
+    uniqueContents,
+    partsFor,
+    matchesQuery,
+    parseScanResult,
+    latestOdometer,
+    summarize,
+    sortRecords,
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Analysis = api;
+})(this);
+
+</script>
+<script>
+// 整備記録帳（claude.ai アーティファクト版）
+// 記録は db（閲覧者本人だけが読み書きできる data/users/<id>/ の下）に、
+// 車体の写真と明細書の写真・PDF は assets に保存する。読み取りは sample（閲覧者の Claude）で行う。
+(function () {
+  'use strict';
+
+  const A = window.Analysis;
+  const $ = (sel, root) => (root || document).querySelector(sel);
+
+  const VEHICLE_FIELDS = [
+    ['name', '車名'],
+    ['maker', 'メーカー'],
+    ['model', '型式'],
+    ['firstRegistration', '初度登録年月'],
+    ['plate', '登録番号'],
+    ['vin', '車台番号'],
+    ['engine', '原動機の型式'],
+    ['purchaseDate', '購入日'],
+    ['purchaseOdometer', '購入時走行距離 (km)'],
+    ['inspectionExpiry', '車検満了日'],
+    ['memo', 'メモ'],
+  ];
+  const RECORD_FIELDS = ['date', 'odometer', 'content', 'parts', 'partsCost', 'laborCost', 'note'];
+  const NUMBER_FIELDS = new Set(['odometer', 'partsCost', 'laborCost']);
+  const PRESET_CONTENTS = [
+    'エンジンオイル交換', 'オイルエレメント交換', 'タイヤ交換', 'タイヤローテーション', '車検', '12ヶ月点検',
+    'バッテリー交換', 'ブレーキパッド交換', 'ブレーキフルード交換', 'ワイパーゴム交換', 'エアコンフィルター交換',
+    'エアクリーナー交換', 'スパークプラグ交換', 'LLC（冷却水）交換', 'ATF/CVTF交換',
+  ];
+  const DEFAULT_VEHICLE_ID = 'v1';
+  const PHOTO_MAX = 1280; // 車体写真の長辺
+  const DOC_MAX = 2400; // 明細書写真の長辺（文字が読める大きさを残す）
+  const ASSET_MAX_BYTES = 20 * 1024 * 1024;
+  const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  const PDFJS_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  // ---------- 実行環境 ----------
+  const rt = { db: null, assets: null, sample: null, downloads: null, imageCaps: null };
+  let garageRef = null;
+  let recordsCol = null;
+  let ready = false;
+
+  // ---------- 状態 ----------
+  let garage = { vehicles: [{ id: DEFAULT_VEHICLE_ID, info: {} }], currentId: DEFAULT_VEHICLE_ID };
+  let records = []; // 全車両分。{ id, vehicleId, date, ..., files: [{id, kind, name}] }
+  let sort = { key: 'date', dir: 'desc' };
+  let filter = '';
+  let query = '';
+
+  function newId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+
+  function current() {
+    return garage.vehicles.find((v) => v.id === garage.currentId) || garage.vehicles[0];
+  }
+  function currentRecords() {
+    const id = current().id;
+    return records.filter((r) => r.vehicleId === id);
+  }
+  function vehicleLabel(v, i) {
+    const name = [v.info.maker, v.info.name].filter(Boolean).join(' ');
+    return name || '車両 ' + (i + 1);
+  }
+  function blobUrl(id) {
+    return '/_blob/' + encodeURIComponent(id);
+  }
+
+  // ---------- 表示ユーティリティ ----------
+  const yen = (n) => (n === null || n === undefined ? '' : Math.round(n).toLocaleString('ja-JP'));
+  const km = (n) => (n === null || n === undefined ? '' : Math.round(n).toLocaleString('ja-JP'));
+
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      Object.entries(attrs).forEach(([k, v]) => {
+        if (v === undefined || v === null) return;
+        if (k === 'text') node.textContent = v;
+        else if (k === 'className') node.className = v;
+        else node.setAttribute(k, v);
+      });
+    }
+    (children || []).forEach((c) => node.append(c));
+    return node;
+  }
+
+  function setStatus(sel, text, isError) {
+    const node = $(sel);
+    node.textContent = text || '';
+    node.classList.toggle('error', !!isError);
+  }
+
+  function setBanner(text, isError) {
+    const b = $('#banner');
+    b.hidden = !text;
+    b.textContent = text || '';
+    b.classList.toggle('error', !!isError);
+  }
+
+  function fmtBytes(n) {
+    if (n >= 1024 ** 3) return (n / 1024 ** 3).toFixed(2) + ' GB';
+    if (n >= 1024 ** 2) return (n / 1024 ** 2).toFixed(1) + ' MB';
+    return Math.max(1, Math.round(n / 1024)) + ' KB';
+  }
+
+  function today() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  // ---------- 確認ダイアログ（confirm() はアーティファクトでは使えない） ----------
+  function confirmBox(message, okLabel, danger) {
+    const dlg = $('#confirmDialog');
+    $('#confirmText').textContent = message;
+    const ok = $('#confirmOk');
+    ok.textContent = okLabel || 'OK';
+    ok.className = danger ? 'danger' : 'primary';
+    return new Promise((resolve) => {
+      const done = (v) => {
+        ok.onclick = null;
+        $('#confirmCancel').onclick = null;
+        dlg.onclose = null;
+        if (dlg.open) dlg.close();
+        resolve(v);
+      };
+      ok.onclick = () => done(true);
+      $('#confirmCancel').onclick = () => done(false);
+      dlg.onclose = () => done(false);
+      dlg.showModal();
+      $('#confirmCancel').focus();
+    });
+  }
+
+  document.querySelectorAll('dialog [data-close]').forEach((b) => {
+    b.addEventListener('click', () => b.closest('dialog').close());
+  });
+
+  // ---------- 保存（1 文書ずつ順番に書く） ----------
+  const chains = new Map();
+  function serial(key, fn) {
+    const prev = chains.get(key) || Promise.resolve();
+    const p = prev.then(fn, fn);
+    chains.set(key, p);
+    const clean = () => { if (chains.get(key) === p) chains.delete(key); };
+    p.then(clean, clean);
+    return p;
+  }
+
+  function dbErrorText(e) {
+    switch (e && e.code) {
+      case 'quota_exceeded': return '保存できる記録の上限に達しました。不要な記録を削除してください。';
+      case 'resource_exhausted': return '保存の回数が多すぎます。少し待ってからもう一度お試しください。';
+      case 'revoked': return '保存の権限がなくなりました。ページを開き直してください。';
+      case 'unavailable': return '保存先に接続できません。通信状態を確認してください。';
+      default: return '保存に失敗しました（' + ((e && (e.code || e.message)) || '不明なエラー') + '）。';
+    }
+  }
+
+  function reportSaveError(e) {
+    console.error(e);
+    setBanner(dbErrorText(e), true);
+  }
+
+  let garageTimer = null;
+  let garageDirty = false;
+
+  function saveGarage(delay) {
+    if (!ready) return;
+    garageDirty = true;
+    clearTimeout(garageTimer);
+    garageTimer = setTimeout(flushGarage, delay || 0);
+  }
+
+  function flushGarage() {
+    garageTimer = null;
+    const body = clone(garage);
+    return serial('garage', () => garageRef.set(body)).then(
+      () => { if (!garageTimer && !chains.has('garage')) garageDirty = false; },
+      (e) => { garageDirty = false; reportSaveError(e); },
+    );
+  }
+
+  function recordBody(r) {
+    const body = { vehicleId: r.vehicleId, createdAt: r.createdAt || Date.now(), files: r.files || [] };
+    RECORD_FIELDS.forEach((f) => { body[f] = r[f] ?? ''; });
+    return body;
+  }
+
+  function writeRecord(r) {
+    const body = recordBody(r);
+    return serial('r:' + r.id, () => recordsCol.doc(r.id).set(body));
+  }
+
+  const deleting = new Set();
+  function deleteRecordDoc(id) {
+    deleting.add(id);
+    const p = serial('r:' + id, () => recordsCol.doc(id).delete());
+    p.then(() => deleting.delete(id), () => deleting.delete(id));
+    return p;
+  }
+
+  // どこからも参照されなくなったアセットを消す（車両・記録を削除したときだけ）
+  function isReferenced(assetId) {
+    return garage.vehicles.some((v) => v.info.photo === assetId) ||
+      records.some((r) => (r.files || []).some((f) => f.id === assetId));
+  }
+  async function releaseAssets(ids) {
+    if (!rt.assets) return;
+    for (const id of new Set(ids.filter(Boolean))) {
+      if (isReferenced(id) || String(id).startsWith('data:')) continue;
+      try { await rt.assets.delete(id); } catch (e) { console.warn('asset delete', e); }
+    }
+    refreshStorage();
+  }
+
+  async function uploadAsset(blob, type) {
+    if (blob.size > ASSET_MAX_BYTES) throw { code: 'too_large' };
+    let lastErr;
+    for (let i = 0; i < 2; i++) {
+      try {
+        return await rt.assets.upload(blob, type ? { type } : undefined);
+      } catch (e) {
+        lastErr = e;
+        if (e && e.code === 'store_unavailable' && i === 0) {
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+        throw e;
+      }
+    }
+    throw lastErr;
+  }
+
+  function assetErrorText(e) {
+    switch (e && e.code) {
+      case 'too_large': return 'ファイルが大きすぎます（1 ファイル 20MB まで）。';
+      case 'unsupported_type': return 'この形式のファイルは保存できません（JPEG・PNG・WebP・GIF・PDF のみ）。';
+      case 'quota_or_state': return '保存容量の上限に達しました。不要な記録や書類を削除してください。';
+      case 'rate_limited': return '保存が混み合っています。少し待ってからもう一度お試しください。';
+      case 'upstream_auth': return 'ログインし直してから、もう一度お試しください。';
+      default: return '書類を保存できませんでした（' + ((e && (e.code || e.message)) || '不明なエラー') + '）。';
+    }
+  }
+
+  async function refreshStorage() {
+    if (!rt.assets) return;
+    try {
+      const { usage } = await rt.assets.list();
+      $('#storageMeter').hidden = false;
+      $('#storageText').textContent =
+        `写真・書類の保存容量: ${fmtBytes(usage.bytes)} / ${fmtBytes(usage.maxBytes)}（${usage.files} / ${usage.maxFiles} ファイル）`;
+      $('#storageBar').style.width = Math.min(100, (usage.bytes / usage.maxBytes) * 100).toFixed(1) + '%';
+    } catch (e) {
+      console.warn('assets.list', e);
+    }
+  }
+
+  // ---------- 画像処理 ----------
+  function loadImage(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('画像を読み込めませんでした')); };
+      img.src = url;
+    });
+  }
+
+  function canvasToBlob(canvas, quality) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('画像を変換できませんでした'))), 'image/jpeg', quality);
+    });
+  }
+
+  async function resizeToJpeg(blob, max, quality) {
+    const img = await loadImage(blob);
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; // 透過 PNG を黒くしない
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvasToBlob(canvas, quality);
+  }
+
+  function loadScript(url) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = url;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error('ライブラリを読み込めませんでした: ' + url));
+      document.head.append(s);
+    });
+  }
+
+  let pdfjsPromise = null;
+  function loadPdfjs() {
+    if (!pdfjsPromise) {
+      // ワーカーは通常のスクリプトとして先に読み込み、メインスレッドで動かす（別オリジンの Worker は作れないため）
+      pdfjsPromise = loadScript(PDFJS_WORKER_URL)
+        .then(() => loadScript(PDFJS_URL))
+        .then(() => {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+          return window.pdfjsLib;
+        })
+        .catch((e) => { pdfjsPromise = null; throw e; });
+    }
+    return pdfjsPromise;
+  }
+
+  // PDF の各ページを JPEG 画像にする（Claude には画像で渡す）
+  async function pdfToImages(file, maxPages) {
+    const pdfjs = await loadPdfjs();
+    const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const out = [];
+    const n = Math.min(pdf.numPages, maxPages);
+    for (let i = 1; i <= n; i++) {
+      const page = await pdf.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const scale = Math.min(3, 2000 / Math.max(base.width, base.height));
+      const vp = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(vp.width);
+      canvas.height = Math.round(vp.height);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      out.push(await canvasToBlob(canvas, 0.85));
+    }
+    return { images: out, total: pdf.numPages };
+  }
+
+  function isPdf(file) {
+    return file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+  }
+
+  // 書類ファイルを保存用の形にする（写真は縮小 JPEG、PDF はそのまま）
+  async function prepareDoc(file) {
+    if (isPdf(file)) return { blob: file, kind: 'pdf', type: 'application/pdf', name: file.name || '書類.pdf' };
+    const blob = await resizeToJpeg(file, DOC_MAX, 0.85);
+    return { blob, kind: 'image', type: 'image/jpeg', name: file.name || '書類.jpg' };
+  }
+
+  // ---------- 車両 ----------
+  function renderVehicleSelect() {
+    const sel = $('#vehicleSelect');
+    sel.innerHTML = '';
+    garage.vehicles.forEach((v, i) => sel.append(el('option', { value: v.id, text: vehicleLabel(v, i) })));
+    sel.value = current().id;
+    $('#deleteVehicleBtn').disabled = garage.vehicles.length <= 1;
+  }
+
+  function renderVehicleForm(openIfEmpty) {
+    const info = current().info;
+    const form = $('#vehicleForm');
+    VEHICLE_FIELDS.forEach(([key]) => {
+      const input = form.elements[key];
+      if (document.activeElement !== input) input.value = info[key] ?? '';
+    });
+    if (openIfEmpty) $('.vehicle-edit').open = !(info.name || info.plate);
+    renderVehicleSummary();
+  }
+
+  function renderPhoto() {
+    const photo = current().info.photo;
+    const img = $('#photoImg');
+    img.hidden = !photo;
+    if (photo) {
+      const src = String(photo).startsWith('data:') ? photo : blobUrl(photo);
+      if (img.getAttribute('src') !== src) img.src = src;
+    } else {
+      img.removeAttribute('src');
+    }
+    $('#photoPick').hidden = !!photo;
+    $('#photoPick').disabled = !rt.assets;
+    $('#photoPick').textContent = rt.assets ? '車体の写真を登録' : '写真の登録は編集できる人だけが使えます';
+    $('#photoActions').hidden = !photo || !rt.assets;
+  }
+
+  $('#photoImg').addEventListener('error', () => {
+    if (current().info.photo) $('#photoImg').alt = '車体の写真（読み込めませんでした）';
+  });
+
+  function renderVehicleSummary() {
+    const info = current().info;
+    renderPhoto();
+    const parts = (info.plate || '').trim().split(/\s+/).filter(Boolean);
+    const plate = $('#plateView');
+    const region = parts.length >= 4 ? parts.slice(0, 2).join(' ') : '';
+    const serial = parts.length >= 4 ? parts.slice(2).join(' ') : parts.join(' ');
+    plate.querySelector('.plate-region').textContent = region;
+    plate.querySelector('.plate-serial').textContent = serial || '登録番号 未入力';
+    plate.classList.toggle('is-empty', !serial);
+    plate.setAttribute('aria-label', '登録番号 ' + (parts.join(' ') || '未入力'));
+
+    const title = [info.maker, info.name].filter(Boolean).join(' ');
+    $('#vehicleTitle').textContent = title || '車両情報を入力してください';
+    $('#factModel').textContent = info.model || '—';
+    $('#factFirstReg').textContent = info.firstRegistration ? info.firstRegistration.replace('-', '年') + '月' : '—';
+
+    const exp = $('#factInspection');
+    exp.className = '';
+    exp.textContent = '—';
+    if (info.inspectionExpiry) {
+      const left = A.daysBetween(today(), info.inspectionExpiry);
+      let note = '';
+      if (left !== null) {
+        if (left < 0) { note = `（${-left}日超過）`; exp.className = 'alert'; }
+        else if (left <= 60) { note = `（あと${left}日）`; exp.className = 'alert'; }
+        else note = `（あと${left}日）`;
+      }
+      exp.textContent = info.inspectionExpiry.replace(/-/g, '/') + note;
+    }
+  }
+
+  $('#photoPick').addEventListener('click', () => $('#photoInput').click());
+  $('#photoChange').addEventListener('click', () => $('#photoInput').click());
+
+  $('#photoInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file || !rt.assets) return;
+    const v = current();
+    const before = v.info.photo;
+    setBanner('写真を保存しています…');
+    try {
+      const blob = await resizeToJpeg(file, PHOTO_MAX, 0.85);
+      const res = await uploadAsset(blob, 'image/jpeg');
+      v.info.photo = res.id;
+      renderPhoto();
+      saveGarage(0);
+      setBanner('');
+      if (before) releaseAssets([before]);
+      else refreshStorage();
+    } catch (err) {
+      console.error(err);
+      setBanner(err && err.code ? assetErrorText(err) : (err.message || '写真を保存できませんでした') + '。JPEG・PNG などの画像を選んでください。', true);
+    }
+  });
+
+  $('#photoRemove').addEventListener('click', async () => {
+    if (!(await confirmBox('登録した車体の写真を削除しますか？', '削除', true))) return;
+    const v = current();
+    const before = v.info.photo;
+    delete v.info.photo;
+    renderPhoto();
+    saveGarage(0);
+    releaseAssets([before]);
+  });
+
+  $('#vehicleForm').addEventListener('input', (e) => {
+    const name = e.target.name;
+    if (!name) return;
+    current().info[name] = e.target.value;
+    saveGarage(700);
+    if (name === 'name' || name === 'maker') renderVehicleSelect();
+    renderVehicleSummary();
+  });
+  $('#vehicleForm').addEventListener('submit', (e) => e.preventDefault());
+
+  $('#vehicleSelect').addEventListener('change', (e) => {
+    garage.currentId = e.target.value;
+    filter = '';
+    saveGarage(0);
+    renderAll(true);
+  });
+
+  $('#addVehicleBtn').addEventListener('click', () => {
+    const v = { id: newId(), info: {} };
+    garage.vehicles.push(v);
+    garage.currentId = v.id;
+    filter = '';
+    saveGarage(0);
+    renderAll(true);
+    $('#vehicleForm').elements.name.focus();
+  });
+
+  $('#deleteVehicleBtn').addEventListener('click', async () => {
+    if (garage.vehicles.length <= 1) return;
+    const v = current();
+    const recs = currentRecords();
+    const label = vehicleLabel(v, garage.vehicles.indexOf(v));
+    const ok = await confirmBox(`「${label}」と、そのメンテナンス履歴 ${recs.length} 件・保存した写真や書類を削除します。元に戻せません。よろしいですか？`, '削除する', true);
+    if (!ok) return;
+    const assetIds = [v.info.photo].concat(...recs.map((r) => (r.files || []).map((f) => f.id)));
+    garage.vehicles = garage.vehicles.filter((x) => x.id !== v.id);
+    garage.currentId = garage.vehicles[0].id;
+    const ids = new Set(recs.map((r) => r.id));
+    records = records.filter((r) => !ids.has(r.id));
+    saveGarage(0);
+    renderAll(true);
+    setBanner(`削除しています… (0 / ${recs.length})`);
+    let n = 0;
+    for (const r of recs) {
+      try { await deleteRecordDoc(r.id); } catch (e) { reportSaveError(e); return; }
+      setBanner(`削除しています… (${++n} / ${recs.length})`);
+    }
+    setBanner('');
+    releaseAssets(assetIds);
+  });
+
+  // ---------- メンテナンス履歴 ----------
+  function visibleRecords() {
+    const recs = currentRecords().filter((r) =>
+      (!filter || (r.content || '').trim() === filter) && A.matchesQuery(r, query));
+    return A.sortRecords(recs, sort.key, sort.dir);
+  }
+
+  const MANUAL = '__manual__';
+
+  function createPicker(field, placeholder) {
+    const wrap = el('div', { className: 'picker', 'data-f': field });
+    const select = el('select', { 'aria-label': field === 'content' ? 'メンテナンス内容' : '使用部品' });
+    const input = el('input', { type: 'text', placeholder, className: 'picker-manual', 'aria-label': placeholder });
+    let options = [];
+    let manual = false;
+
+    function build() {
+      select.innerHTML = '';
+      select.append(el('option', { value: '', text: '（選択）' }));
+      options.forEach((o) => select.append(el('option', { value: o, text: o })));
+      select.append(el('option', { value: MANUAL, text: '✎ 手入力…' }));
+    }
+    function sync() {
+      select.value = manual ? MANUAL : (options.includes(wrap.pending) ? wrap.pending : '');
+      input.hidden = !manual;
+    }
+
+    wrap.getValue = () => (manual ? input.value.trim() : select.value);
+    wrap.isManual = () => manual;
+    wrap.setValue = (v) => {
+      v = v || '';
+      manual = !!v && !options.includes(v);
+      wrap.pending = manual ? '' : v;
+      input.value = manual ? v : '';
+      sync();
+    };
+    wrap.setOptions = (list) => {
+      const cur = wrap.getValue();
+      const wasManual = manual;
+      options = list.slice();
+      build();
+      wrap.setValue(wasManual ? cur : (options.includes(cur) ? cur : ''));
+    };
+
+    select.addEventListener('change', () => {
+      manual = select.value === MANUAL;
+      wrap.pending = manual ? '' : select.value;
+      input.hidden = !manual;
+      if (manual) input.focus();
+    });
+
+    wrap.append(select, input);
+    build();
+    sync();
+    return wrap;
+  }
+
+  function contentOptions() {
+    return Array.from(new Set(A.uniqueContents(currentRecords()).concat(PRESET_CONTENTS)));
+  }
+  function partsOptions(content, extra) {
+    const list = A.partsFor(currentRecords(), content);
+    if (extra && !list.includes(extra)) list.push(extra);
+    return list;
+  }
+
+  const inputPickers = {
+    content: createPicker('content', '内容を入力'),
+    parts: createPicker('parts', '部品を入力'),
+  };
+  $('#inputRow [data-slot="content"]').append(inputPickers.content);
+  $('#inputRow [data-slot="parts"]').append(inputPickers.parts);
+
+  function refreshInputParts() {
+    inputPickers.parts.setOptions(partsOptions(inputPickers.content.getValue()));
+  }
+  inputPickers.content.addEventListener('change', refreshInputParts);
+
+  function renderContentOptions() {
+    const contents = A.uniqueContents(currentRecords());
+    inputPickers.content.setOptions(contentOptions());
+    refreshInputParts();
+
+    const fsel = $('#filterContent');
+    fsel.innerHTML = '';
+    fsel.append(el('option', { value: '', text: '（すべて）' }));
+    contents.forEach((c) => fsel.append(el('option', { value: c, text: c })));
+    if (filter && !contents.includes(filter)) filter = '';
+    fsel.value = filter;
+
+    const isel = $('#intervalContent');
+    const prev = isel.value;
+    isel.innerHTML = '';
+    if (!contents.length) isel.append(el('option', { value: '', text: '（記録がありません）' }));
+    contents.forEach((c) => isel.append(el('option', { value: c, text: c })));
+    if (contents.includes(prev)) isel.value = prev;
+  }
+
+  function cellPicker(record, field) {
+    const picker = createPicker(field, field === 'content' ? '内容を入力' : '部品を入力');
+    const opts = contentOptions();
+    picker.setOptions(field === 'content'
+      ? opts.concat(record.content && !opts.includes(record.content) ? [record.content] : [])
+      : partsOptions(record.content, record.parts));
+    picker.setValue(record[field] || '');
+    return el('td', null, [picker]);
+  }
+
+  function cellInput(record, field) {
+    const attrs = { 'data-f': field, 'aria-label': field };
+    if (field === 'date') attrs.type = 'date';
+    else if (NUMBER_FIELDS.has(field)) Object.assign(attrs, { type: 'number', min: '0', step: '1' });
+    const input = el('input', attrs);
+    input.value = record[field] ?? '';
+    return el('td', null, [input]);
+  }
+
+  function renderRecords() {
+    const body = $('#recordBody');
+    body.innerHTML = '';
+    const recs = visibleRecords();
+
+    recs.forEach((r) => {
+      const tr = el('tr', { 'data-id': r.id });
+      tr.append(cellInput(r, 'date'), cellInput(r, 'odometer'), cellPicker(r, 'content'), cellPicker(r, 'parts'),
+        cellInput(r, 'partsCost'), cellInput(r, 'laborCost'));
+      tr.append(el('td', { className: 'num total', text: yen(A.recordTotal(r)) }));
+      tr.append(cellInput(r, 'note'));
+      const n = (r.files || []).length;
+      tr.append(el('td', null, [el('button', {
+        type: 'button',
+        className: 'small doc-btn' + (n ? '' : ' none'),
+        'data-action': 'docs',
+        'aria-label': n ? `書類 ${n} 件を表示` : '書類を追加',
+        text: n ? `📄 ${n}` : '＋',
+      })]));
+      tr.append(el('td', null, [el('button', { type: 'button', className: 'danger small', 'data-action': 'delete', text: '削除' })]));
+      body.append(tr);
+    });
+
+    if (!recs.length) {
+      body.append(el('tr', { className: 'empty' }, [
+        el('td', {
+          colspan: '10',
+          text: currentRecords().length ? '該当する記録がありません。' : 'まだ記録がありません。上の行に入力して「追加」を押すか、「写真・PDFから読み取り」で明細書から登録してください。',
+        }),
+      ]));
+    }
+
+    renderTotals(recs);
+    renderSortIndicators();
+  }
+
+  // 他の端末からの更新で表を描き直すとき、入力中のセルのフォーカスを戻す
+  function renderRecordsKeepFocus() {
+    const a = document.activeElement;
+    const tr = a && a.closest ? a.closest('#recordBody tr[data-id]') : null;
+    let key = null;
+    if (tr) {
+      const f = a.closest('[data-f]');
+      key = { id: tr.dataset.id, f: f && f.dataset.f, tag: a.tagName.toLowerCase(), action: a.dataset.action };
+    }
+    renderRecords();
+    if (!key) return;
+    const row = $(`#recordBody tr[data-id="${CSS.escape(key.id)}"]`);
+    if (!row) return;
+    let target = null;
+    if (key.action) target = row.querySelector(`[data-action="${key.action}"]`);
+    else if (key.f) {
+      const holder = row.querySelector(`[data-f="${key.f}"]`);
+      target = holder && (holder.matches(key.tag) ? holder : holder.querySelector(key.tag));
+    }
+    if (target && !target.hidden) target.focus();
+  }
+
+  function renderTotals(recs) {
+    const parts = recs.reduce((s, r) => s + (A.toNumber(r.partsCost) || 0), 0);
+    const labor = recs.reduce((s, r) => s + (A.toNumber(r.laborCost) || 0), 0);
+    $('#rowCount').textContent = recs.length;
+    $('#sumParts').textContent = yen(parts);
+    $('#sumLabor').textContent = yen(labor);
+    $('#sumTotal').textContent = yen(parts + labor);
+  }
+
+  function renderSortIndicators() {
+    document.querySelectorAll('#recordTable th[data-sort]').forEach((th) => {
+      th.classList.toggle('sorted-asc', th.dataset.sort === sort.key && sort.dir === 'asc');
+      th.classList.toggle('sorted-desc', th.dataset.sort === sort.key && sort.dir === 'desc');
+    });
+    const opt = sort.key + ':' + sort.dir;
+    const sel = $('#sortSelect');
+    sel.value = Array.from(sel.options).some((o) => o.value === opt) ? opt : '';
+  }
+
+  function findRecord(id) {
+    return records.find((r) => r.id === id);
+  }
+
+  // 既存行の編集
+  $('#recordBody').addEventListener('change', (e) => {
+    const input = e.target.closest('[data-f]');
+    const tr = input && input.closest('tr[data-id]');
+    if (!tr) return;
+    const rec = findRecord(tr.dataset.id);
+    if (!rec) return;
+    const field = input.dataset.f;
+    const value = input.getValue ? input.getValue() : (field === 'content' ? input.value.trim() : input.value);
+    if (input.isManual && input.isManual() && !value) return; // 「手入力」を選んだだけの間は保存しない
+    if (field === 'content' && !value) {
+      renderRecords();
+      return;
+    }
+    if (rec[field] === value) return;
+    rec[field] = value;
+    writeRecord(rec).catch(reportSaveError);
+    tr.querySelector('.total').textContent = yen(A.recordTotal(rec));
+    renderTotals(visibleRecords());
+    if (field === 'content') {
+      renderContentOptions();
+      const partsPicker = tr.querySelector('.picker[data-f="parts"]');
+      partsPicker.setOptions(partsOptions(rec.content, rec.parts));
+      partsPicker.setValue(rec.parts || '');
+    }
+    renderAnalysis();
+  });
+
+  $('#recordBody').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const id = btn.closest('tr').dataset.id;
+    const rec = findRecord(id);
+    if (!rec) return;
+    if (btn.dataset.action === 'docs') {
+      openDocs(rec.id);
+      return;
+    }
+    const n = (rec.files || []).length;
+    const ok = await confirmBox(`${rec.date || '日付なし'}「${rec.content || ''}」の記録を削除しますか？` + (n ? `\n添付した書類 ${n} 件も削除されます。` : ''), '削除', true);
+    if (!ok) return;
+    records = records.filter((r) => r.id !== id);
+    renderContentOptions();
+    renderRecords();
+    renderAnalysis();
+    try {
+      await deleteRecordDoc(id);
+    } catch (err) {
+      reportSaveError(err);
+      return;
+    }
+    releaseAssets((rec.files || []).map((f) => f.id));
+  });
+
+  // 新規入力行
+  const inputRow = $('#inputRow');
+
+  function readInputRow() {
+    const rec = {};
+    inputRow.querySelectorAll('[data-f]').forEach((i) => {
+      rec[i.dataset.f] = i.getValue ? i.getValue() : i.value;
+    });
+    return rec;
+  }
+
+  inputRow.addEventListener('input', () => {
+    $('#inputTotal').textContent = yen(A.recordTotal(readInputRow()));
+  });
+  inputRow.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+      e.preventDefault();
+      addRecord();
+    }
+  });
+  $('#addRecordBtn').addEventListener('click', addRecord);
+
+  function flashInvalid(node, message) {
+    setBanner(message, true);
+    node.focus();
+    setTimeout(() => { if ($('#banner').textContent === message) setBanner(''); }, 4000);
+  }
+
+  function addRecord() {
+    const rec = readInputRow();
+    if (!rec.date) return flashInvalid(inputRow.querySelector('[data-f="date"]'), '日付を入力してください。');
+    if (!rec.content) return flashInvalid(inputRow.querySelector('[data-f="content"] select'), 'メンテナンス内容を選択または入力してください。');
+    const full = Object.assign(rec, { id: newId(), vehicleId: current().id, createdAt: Date.now(), files: [] });
+    records.push(full);
+    writeRecord(full).catch(reportSaveError);
+    inputRow.querySelectorAll('[data-f]').forEach((i) => {
+      if (i.dataset.f === 'date') return;
+      if (i.setValue) i.setValue('');
+      else i.value = '';
+    });
+    $('#inputTotal').textContent = '0';
+    renderContentOptions();
+    renderRecords();
+    renderAnalysis();
+    inputRow.querySelector('[data-f="odometer"]').focus();
+  }
+
+  // 並び替え・絞り込み・検索
+  document.querySelectorAll('#recordTable th[data-sort]').forEach((th) => {
+    th.addEventListener('click', () => {
+      const key = th.dataset.sort;
+      if (sort.key === key) sort.dir = sort.dir === 'asc' ? 'desc' : 'asc';
+      else sort = { key, dir: key === 'date' ? 'desc' : 'asc' };
+      renderRecords();
+    });
+  });
+  $('#sortSelect').addEventListener('change', (e) => {
+    const [key, dir] = e.target.value.split(':');
+    sort = { key, dir };
+    renderRecords();
+  });
+  $('#filterContent').addEventListener('change', (e) => {
+    filter = e.target.value;
+    renderRecords();
+  });
+  $('#searchText').addEventListener('input', (e) => {
+    query = e.target.value;
+    renderRecords();
+  });
+
+  // ---------- 間隔分析 ----------
+  function renderIntervalDetail() {
+    const box = $('#intervalDetail');
+    box.innerHTML = '';
+    const content = $('#intervalContent').value;
+    if (!content) return;
+    const info = A.intervalsFor(currentRecords(), content);
+
+    const stats = el('div', { className: 'stats' });
+    const stat = (label, value) => stats.append(el('div', { className: 'stat' }, [
+      el('span', { className: 'stat-label', text: label }),
+      el('span', { className: 'stat-value', text: value || '—' }),
+    ]));
+    stat('実施回数', info.count + '回');
+    stat('平均間隔（期間）', A.formatDays(info.avgDays));
+    stat('平均間隔（距離）', info.avgDistance !== null ? km(info.avgDistance) + ' km' : '');
+    stat('最短 / 最長（期間）', info.minDays !== null ? `${info.minDays}日 / ${info.maxDays}日` : '');
+    stat('最短 / 最長（距離）', info.minDistance !== null ? `${km(info.minDistance)} / ${km(info.maxDistance)} km` : '');
+    stat('費用合計', yen(info.totalCost) + ' 円');
+    box.append(stats);
+
+    const table = el('table', { className: 'interval-table' });
+    table.append(el('thead', null, [el('tr', null,
+      ['#', '日付', '走行距離 (km)', '前回からの期間', '日数', '前回からの距離 (km)', '使用部品', '合計 (円)']
+        .map((h) => el('th', { text: h })))]));
+    const tb = el('tbody');
+    info.rows.forEach((row, i) => {
+      const r = row.record;
+      tb.append(el('tr', null, [
+        el('td', { className: 'num', text: String(i + 1) }),
+        el('td', { text: r.date || '' }),
+        el('td', { className: 'num', text: km(A.toNumber(r.odometer)) }),
+        el('td', { text: i === 0 ? '（初回）' : row.period }),
+        el('td', { className: 'num', text: row.days !== null ? row.days + '日' : '' }),
+        el('td', { className: 'num', text: row.distance !== null ? km(row.distance) : '' }),
+        el('td', { text: r.parts || '' }),
+        el('td', { className: 'num', text: yen(A.recordTotal(r)) }),
+      ]));
+    });
+    table.append(tb);
+    box.append(el('div', { className: 'table-wrap' }, [table]));
+  }
+
+  function renderSummary() {
+    const body = $('#summaryBody');
+    body.innerHTML = '';
+    const rows = A.summarize(currentRecords(), today());
+    if (!rows.length) {
+      body.append(el('tr', { className: 'empty' }, [el('td', { colspan: '8', text: 'まだ記録がありません。' })]));
+      return;
+    }
+    rows.forEach((s) => {
+      const since = [s.sincePeriod, s.sinceDistance !== null ? km(s.sinceDistance) + ' km' : ''].filter(Boolean).join(' / ');
+      body.append(el('tr', null, [
+        el('td', null, [el('a', { href: '#intervalDetail', 'data-content': s.content, text: s.content })]),
+        el('td', { className: 'num', text: s.count + '回' }),
+        el('td', { text: s.last.date || '' }),
+        el('td', { className: 'num', text: km(A.toNumber(s.last.odometer)) }),
+        el('td', { text: A.formatDays(s.avgDays) }),
+        el('td', { className: 'num', text: s.avgDistance !== null ? km(s.avgDistance) : '' }),
+        el('td', { text: since }),
+        el('td', { className: 'num', text: yen(s.totalCost) }),
+      ]));
+    });
+  }
+
+  $('#summaryBody').addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-content]');
+    if (!a) return;
+    e.preventDefault();
+    $('#intervalContent').value = a.dataset.content;
+    renderIntervalDetail();
+    $('#intervalContent').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+  $('#intervalContent').addEventListener('change', renderIntervalDetail);
+
+  function renderAnalysis() {
+    renderIntervalDetail();
+    renderSummary();
+  }
+
+  // ---------- ファイル保存（downloads） ----------
+  async function offerFile(filename, data, statusSel) {
+    if (!rt.downloads) {
+      setStatus(statusSel, 'この画面ではファイルを保存できません。', true);
+      return false;
+    }
+    try {
+      await rt.downloads.save({ filename, data });
+      return true;
+    } catch (e) {
+      const code = e && e.code;
+      if (code === 'declined') return false;
+      const msg = code === 'rate_limited' ? '保存の確認画面がすでに開いています。少し待ってからもう一度お試しください。'
+        : code === 'host_unavailable' ? 'このアプリではファイルを保存できません。ブラウザかパソコンで開いてください。'
+          : 'ファイルを保存できませんでした（' + (code || '不明なエラー') + '）。';
+      setStatus(statusSel, msg, true);
+      return false;
+    }
+  }
+
+  // ---------- Excel 出力 ----------
+  function toExcelDate(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : (s || '');
+  }
+  function numOrBlank(v) {
+    const n = A.toNumber(v);
+    return n === null ? '' : n;
+  }
+  function applyFormats(ws, { dateCols = [], numCols = [], fromRow = 0 }) {
+    const range = XLSX.utils.decode_range(ws['!ref']);
+    for (let R = fromRow; R <= range.e.r; R++) {
+      dateCols.forEach((C) => {
+        const cell = ws[XLSX.utils.encode_cell({ r: R, c: C })];
+        if (cell && cell.t === 'd') cell.z = 'yyyy/mm/dd';
+      });
+      numCols.forEach((C) => {
+        const cell = ws[XLSX.utils.encode_cell({ r: R, c: C })];
+        if (cell && cell.t === 'n') cell.z = '#,##0';
+      });
+    }
+  }
+
+  let xlsxPromise = null;
+  function loadXlsx() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    if (!xlsxPromise) xlsxPromise = loadScript(XLSX_URL).then(() => window.XLSX).catch((e) => { xlsxPromise = null; throw e; });
+    return xlsxPromise;
+  }
+
+  function buildWorkbook() {
+    const v = current();
+    const recsAll = currentRecords();
+    const wb = XLSX.utils.book_new();
+
+    const aoa = [['自動車メンテナンス履歴'], []];
+    VEHICLE_FIELDS.forEach(([key, name]) => {
+      let val = v.info[key] ?? '';
+      if (key === 'purchaseOdometer') val = numOrBlank(val);
+      else if (key === 'purchaseDate' || key === 'inspectionExpiry') val = toExcelDate(val);
+      aoa.push([name, val]);
+    });
+    aoa.push([]);
+    if (filter) aoa.push(['絞り込み', filter]);
+    if (query.trim()) aoa.push(['検索', query.trim()]);
+    const headerRow = aoa.length;
+    aoa.push(['日付', '走行距離 (km)', 'メンテナンス内容', '使用部品', '部品代 (円)', '工賃 (円)', '合計 (円)', '備考', '書類']);
+    const recs = visibleRecords();
+    recs.forEach((r) => {
+      aoa.push([toExcelDate(r.date), numOrBlank(r.odometer), r.content || '', r.parts || '',
+        numOrBlank(r.partsCost), numOrBlank(r.laborCost), A.recordTotal(r), r.note || '',
+        (r.files || []).length ? (r.files || []).length + '件' : '']);
+    });
+    const first = headerRow + 2;
+    const last = headerRow + 1 + recs.length;
+    aoa.push(recs.length
+      ? ['合計', '', '', '', { f: `SUM(E${first}:E${last})` }, { f: `SUM(F${first}:F${last})` }, { f: `SUM(G${first}:G${last})` }, '', '']
+      : ['合計', '', '', '', 0, 0, 0, '', '']);
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true });
+    if (recs.length) {
+      const sums = [
+        recs.reduce((s, r) => s + (A.toNumber(r.partsCost) || 0), 0),
+        recs.reduce((s, r) => s + (A.toNumber(r.laborCost) || 0), 0),
+        recs.reduce((s, r) => s + A.recordTotal(r), 0),
+      ];
+      [4, 5, 6].forEach((C, i) => {
+        const cell = ws[XLSX.utils.encode_cell({ r: aoa.length - 1, c: C })];
+        cell.t = 'n';
+        cell.v = sums[i];
+      });
+    }
+    applyFormats(ws, { dateCols: [0, 1], numCols: [1, 4, 5, 6] });
+    ws['!cols'] = [{ wch: 20 }, { wch: 16 }, { wch: 26 }, { wch: 28 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 24 }, { wch: 8 }];
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: headerRow, c: 0 }, e: { r: headerRow + recs.length, c: 8 } }) };
+    XLSX.utils.book_append_sheet(wb, ws, 'メンテナンス履歴');
+
+    const iv = [['メンテナンス内容', '日付', '走行距離 (km)', '前回からの期間', '前回からの日数', '前回からの距離 (km)', '使用部品', '合計 (円)']];
+    A.uniqueContents(recsAll).forEach((c) => {
+      A.intervalsFor(recsAll, c).rows.forEach((row) => {
+        const r = row.record;
+        iv.push([c, toExcelDate(r.date), numOrBlank(r.odometer), row.days === null ? '（初回）' : row.period,
+          row.days === null ? '' : row.days, row.distance === null ? '' : row.distance, r.parts || '', A.recordTotal(r)]);
+      });
+    });
+    const ws2 = XLSX.utils.aoa_to_sheet(iv, { cellDates: true });
+    applyFormats(ws2, { dateCols: [1], numCols: [2, 4, 5, 7], fromRow: 1 });
+    ws2['!cols'] = [{ wch: 26 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 18 }, { wch: 28 }, { wch: 12 }];
+    XLSX.utils.book_append_sheet(wb, ws2, '間隔分析');
+
+    const sm = [['メンテナンス内容', '回数', '前回実施日', '前回走行距離 (km)', '平均間隔（日）', '平均間隔（距離 km）', '前回からの経過日数', '前回からの経過距離 (km)', '費用合計 (円)']];
+    A.summarize(recsAll, today()).forEach((s) => {
+      sm.push([s.content, s.count, toExcelDate(s.last.date), numOrBlank(s.last.odometer),
+        s.avgDays === null ? '' : Math.round(s.avgDays), s.avgDistance === null ? '' : Math.round(s.avgDistance),
+        s.sinceDays === null ? '' : s.sinceDays, s.sinceDistance === null ? '' : s.sinceDistance, s.totalCost]);
+    });
+    const ws3 = XLSX.utils.aoa_to_sheet(sm, { cellDates: true });
+    applyFormats(ws3, { dateCols: [2], numCols: [3, 4, 5, 6, 7, 8], fromRow: 1 });
+    ws3['!cols'] = [{ wch: 26 }, { wch: 6 }, { wch: 12 }, { wch: 16 }, { wch: 14 }, { wch: 18 }, { wch: 18 }, { wch: 20 }, { wch: 14 }];
+    XLSX.utils.book_append_sheet(wb, ws3, '内容別サマリー');
+    return wb;
+  }
+
+  $('#exportExcelBtn').addEventListener('click', async () => {
+    const btn = $('#exportExcelBtn');
+    btn.disabled = true;
+    try {
+      await loadXlsx();
+      const wb = buildWorkbook();
+      const data = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const v = current();
+      const safe = vehicleLabel(v, garage.vehicles.indexOf(v)).replace(/[\\/:*?"<>|]/g, '_');
+      await offerFile(`メンテナンス履歴_${safe}_${today()}.xlsx`, new Uint8Array(data), '#dataStatus');
+    } catch (e) {
+      console.error(e);
+      setBanner('Excel ファイルを作れませんでした。通信状態を確認して、もう一度お試しください。', true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // ---------- バックアップ ----------
+  $('#backupBtn').addEventListener('click', async () => {
+    const data = {
+      app: 'car-maintenance-history',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      currentId: garage.currentId,
+      vehicles: garage.vehicles.map((v) => ({
+        id: v.id,
+        info: clone(v.info),
+        records: records.filter((r) => r.vehicleId === v.id).map((r) => {
+          const o = { id: r.id };
+          RECORD_FIELDS.forEach((f) => { o[f] = r[f] ?? ''; });
+          if ((r.files || []).length) o.files = clone(r.files);
+          return o;
+        }),
+      })),
+    };
+    setStatus('#dataStatus', '');
+    const ok = await offerFile(`maintenance-backup_${today()}.json`, JSON.stringify(data, null, 2), '#dataStatus');
+    if (ok) setStatus('#dataStatus', '保存しました（写真・書類そのものはこのページに保存されたままで、ファイルには含まれません）。');
+  });
+
+  function dataUrlToBlob(url) {
+    const m = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(url);
+    if (!m) return null;
+    const bin = m[2] ? atob(m[3]) : decodeURIComponent(m[3]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: m[1] || 'application/octet-stream' });
+  }
+
+  const ASSET_ID_RE = /^[0-9a-f]{32}$/i;
+
+  $('#restoreInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    let data;
+    try {
+      data = JSON.parse(await file.text());
+      if (!data || !Array.isArray(data.vehicles) || !data.vehicles.length) throw new Error('形式が正しくありません');
+    } catch (err) {
+      setStatus('#dataStatus', '取り込めませんでした: ' + err.message, true);
+      return;
+    }
+    const total = data.vehicles.reduce((s, v) => s + (Array.isArray(v.records) ? v.records.length : 0), 0);
+    const ok = await confirmBox(`バックアップの ${data.vehicles.length} 台・${total} 件の記録を、車両として追加します。よろしいですか？`, '取り込む');
+    if (!ok) return;
+
+    // 何も入力していない最初の車両だけなら、それを置き換える
+    const blank = garage.vehicles.length === 1 && !Object.values(garage.vehicles[0].info).some(Boolean) &&
+      !records.some((r) => r.vehicleId === garage.vehicles[0].id);
+    if (blank) garage.vehicles = [];
+
+    const btn = $('#restoreInput');
+    btn.disabled = true;
+    let done = 0;
+    try {
+      const pending = [];
+      for (const src of data.vehicles) {
+        const info = {};
+        VEHICLE_FIELDS.forEach(([k]) => { if (src.info && src.info[k] !== undefined && src.info[k] !== null) info[k] = String(src.info[k]); });
+        const photo = src.info && src.info.photo;
+        if (photo && typeof photo === 'string') {
+          if (photo.startsWith('data:') && rt.assets) {
+            try {
+              const blob = dataUrlToBlob(photo);
+              if (blob) info.photo = (await uploadAsset(blob, blob.type === 'image/png' ? 'image/png' : 'image/jpeg')).id;
+            } catch (err) { console.warn('photo import', err); }
+          } else if (ASSET_ID_RE.test(photo)) info.photo = photo;
+        }
+        const v = { id: newId(), info };
+        garage.vehicles.push(v);
+        (Array.isArray(src.records) ? src.records : []).forEach((r) => {
+          const rec = { id: newId(), vehicleId: v.id, createdAt: Date.now(), files: [] };
+          RECORD_FIELDS.forEach((f) => { rec[f] = r && r[f] !== undefined && r[f] !== null ? String(r[f]) : ''; });
+          if (r && Array.isArray(r.files)) rec.files = r.files.filter((f) => f && ASSET_ID_RE.test(f.id)).map((f) => ({ id: f.id, kind: f.kind === 'pdf' ? 'pdf' : 'image', name: String(f.name || '') }));
+          pending.push(rec);
+        });
+      }
+      garage.currentId = garage.vehicles[garage.vehicles.length - data.vehicles.length].id;
+      records.push(...pending);
+      saveGarage(0);
+      renderAll(true);
+      for (const rec of pending) {
+        await writeRecord(rec);
+        done++;
+        setStatus('#dataStatus', `取り込み中… ${done} / ${pending.length}`);
+      }
+      setStatus('#dataStatus', `${data.vehicles.length} 台・${pending.length} 件の記録を取り込みました。`);
+      refreshStorage();
+    } catch (err) {
+      console.error(err);
+      setStatus('#dataStatus', `取り込みの途中で失敗しました（${done} 件まで保存済み）。` + dbErrorText(err), true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // ---------- 書類の表示・追加 ----------
+  let docRecordId = null;
+
+  function openDocs(recordId) {
+    docRecordId = recordId;
+    setStatus('#docStatus', '');
+    renderDocs();
+    $('#docDialog').showModal();
+  }
+
+  function renderDocs() {
+    const rec = findRecord(docRecordId);
+    const view = $('#docView');
+    view.innerHTML = '';
+    if (!rec) {
+      $('#docDialog').close();
+      return;
+    }
+    $('#docRecordLabel').textContent = `${rec.date || '日付なし'}　${rec.content || ''}`;
+    $('#docAddWrap').hidden = !rt.assets;
+    const files = rec.files || [];
+    if (!files.length) view.append(el('p', { className: 'hint', text: 'この記録に添付した書類はありません。' }));
+    files.forEach((f, i) => {
+      const url = blobUrl(f.id);
+      const removeBtn = rt.assets
+        ? el('button', { type: 'button', className: 'small danger', 'data-remove': String(i), text: '削除' })
+        : null;
+      const open = el('a', { href: url, target: '_blank', rel: 'noopener', text: '別のタブで開く' });
+      const save = el('button', { type: 'button', className: 'small', 'data-save': String(i), text: '保存' });
+      const caption = el('figcaption', null, [el('span', { text: f.name || (f.kind === 'pdf' ? 'PDF' : '写真') }), open, save].concat(removeBtn ? [removeBtn] : []));
+      if (f.kind === 'pdf') {
+        view.append(el('figure', null, [el('div', { className: 'pdf-card' }, [el('span', { className: 'tag', text: 'PDF' }), el('span', { text: f.name || '書類.pdf' })]), caption]));
+      } else {
+        const img = el('img', { src: url, alt: f.name || '明細書の写真', loading: 'lazy' });
+        img.addEventListener('error', () => { img.alt = '（画像を読み込めませんでした）'; });
+        view.append(el('figure', null, [img, caption]));
+      }
+    });
+  }
+
+  $('#docView').addEventListener('click', async (e) => {
+    const rec = findRecord(docRecordId);
+    if (!rec) return;
+    const saveBtn = e.target.closest('[data-save]');
+    if (saveBtn) {
+      const f = rec.files[+saveBtn.dataset.save];
+      try {
+        const res = await fetch(blobUrl(f.id));
+        if (!res.ok) throw new Error(res.status);
+        const blob = await res.blob();
+        const ext = f.kind === 'pdf' ? '.pdf' : '.jpg';
+        const name = (f.name || '書類').replace(/\.[^.]+$/, '') + ext;
+        await offerFile(name, blob, '#docStatus');
+      } catch (err) {
+        setStatus('#docStatus', '書類を読み込めませんでした。', true);
+      }
+      return;
+    }
+    const rmBtn = e.target.closest('[data-remove]');
+    if (rmBtn) {
+      const f = rec.files[+rmBtn.dataset.remove];
+      if (!(await confirmBox(`「${f.name || '書類'}」をこの記録から削除しますか？`, '削除', true))) return;
+      rec.files = rec.files.filter((x) => x !== f);
+      renderDocs();
+      renderRecordsKeepFocus();
+      try {
+        await writeRecord(rec);
+        releaseAssets([f.id]);
+      } catch (err) {
+        reportSaveError(err);
+      }
+    }
+  });
+
+  $('#docAddInput').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files);
+    e.target.value = '';
+    const rec = findRecord(docRecordId);
+    if (!rec || !files.length || !rt.assets) return;
+    const added = [];
+    try {
+      for (const [i, file] of files.entries()) {
+        setStatus('#docStatus', `保存中… ${i + 1} / ${files.length}`);
+        const d = await prepareDoc(file);
+        const res = await uploadAsset(d.blob, d.type);
+        added.push({ id: res.id, kind: d.kind, name: d.name });
+      }
+    } catch (err) {
+      console.error(err);
+      setStatus('#docStatus', err && err.code ? assetErrorText(err) : (err.message || '保存できませんでした'), true);
+    }
+    if (!added.length) return;
+    rec.files = (rec.files || []).concat(added);
+    renderDocs();
+    renderRecordsKeepFocus();
+    try {
+      await writeRecord(rec);
+      if (!$('#docStatus').classList.contains('error')) setStatus('#docStatus', `${added.length} 件追加しました。`);
+    } catch (err) {
+      reportSaveError(err);
+    }
+    refreshStorage();
+  });
+
+  // ---------- 写真・PDF からの読み取り ----------
+  const RULES = `添付した画像は、自動車の整備明細書・請求書・領収書・整備記録簿です（複数ページのこともあります）。読み取って、メンテナンス記録に登録するデータに整理してください。
+
+## 整理のしかた
+- 作業（メンテナンス内容）ごとに items を 1 件作ります。部品の行と、その作業の工賃・技術料の行は同じ作業にまとめます。どの作業の部品か分からない行は、最も関係の深い作業に含めます。
+- 消費税・諸費用・値引きは作業として立てず、金額にも足しません。金額は書類に書かれた数字をそのまま使い、計算で作らないでください。読めない金額は null にします。
+- parts（使用部品）には、書類にある品名・規格（オイルの粘度、タイヤサイズなど）・品番・数量を「、」区切りで残します。部品を後から検索するので、品番は省略しないでください。部品がなければ空文字にします。
+- 車検・点検のように多数の作業がまとめて請求されている場合も、明細があれば作業ごとに分けます。
+- 書類に書かれていないことは推測で埋めず、空文字または null にします。
+- date は作業日（入庫日・納車日・請求日の順に優先）を YYYY-MM-DD で、odometer は走行距離（km）の整数で書きます。
+
+## 出力形式
+説明は付けず、次の形の JSON オブジェクトだけを返してください。
+
+{
+  "date": "作業日 YYYY-MM-DD",
+  "odometer": 走行距離の整数 または null,
+  "shop": "店舗・工場名",
+  "items": [
+    {
+      "content": "メンテナンス内容",
+      "parts": "品名 規格 品番 数量、品名 規格 品番 数量",
+      "partsCost": 部品代の整数 または null,
+      "laborCost": 工賃の整数 または null,
+      "note": "補足"
+    }
+  ]
+}
+（上は形の説明です。値は書類から読み取ったものに置き換えてください）`;
+
+  function buildPrompt() {
+    const contents = A.uniqueContents(currentRecords());
+    const parts = A.partsFor(currentRecords(), '').slice(0, 80);
+    const extra = [];
+    if (contents.length) extra.push('## 登録済みのメンテナンス内容\n同じ作業はこの表記に合わせてください。\n' + contents.map((c) => '- ' + c).join('\n'));
+    if (parts.length) extra.push('## 登録済みの使用部品\n同じ部品はこの表記に合わせてください。\n' + parts.map((p) => '- ' + p).join('\n'));
+    return [RULES].concat(extra).join('\n\n');
+  }
+
+  let scanFiles = []; // { file, kind, name, thumb, assetId? }
+  let scanCtl = null;
+
+  function maxImages() {
+    return (rt.imageCaps && rt.imageCaps.maxCount) || 5;
+  }
+
+  function renderScanFiles() {
+    const list = $('#scanFileList');
+    list.innerHTML = '';
+    scanFiles.forEach((f, i) => {
+      const thumb = f.kind === 'pdf'
+        ? el('span', { className: 'thumb', text: 'PDF' })
+        : el('img', { className: 'thumb', src: f.thumb, alt: '' });
+      list.append(el('li', null, [
+        thumb,
+        el('span', { className: 'fname', text: f.name, title: f.name }),
+        el('button', { type: 'button', className: 'small', 'data-i': String(i), 'aria-label': f.name + ' を外す', text: '×' }),
+      ]));
+    });
+    $('#scanReadBtn').disabled = !scanFiles.length || !rt.imageCaps || !!scanCtl;
+  }
+
+  $('#scanFileList').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-i]');
+    if (!b || scanCtl) return;
+    const [f] = scanFiles.splice(+b.dataset.i, 1);
+    if (f && f.thumb) URL.revokeObjectURL(f.thumb);
+    renderScanFiles();
+  });
+
+  $('#scanInput').addEventListener('change', (e) => {
+    const files = Array.from(e.target.files);
+    e.target.value = '';
+    const skipped = [];
+    files.forEach((file) => {
+      if (isPdf(file)) scanFiles.push({ file, kind: 'pdf', name: file.name || '書類.pdf' });
+      else if (/^image\/(jpeg|png|webp|gif)$/.test(file.type)) scanFiles.push({ file, kind: 'image', name: file.name || '写真', thumb: URL.createObjectURL(file) });
+      else skipped.push(file.name);
+    });
+    setStatus('#scanFileStatus', skipped.length ? `読み込めない形式のため外しました: ${skipped.join('、')}（JPEG・PNG・WebP・GIF・PDF を選んでください）` : '', !!skipped.length);
+    renderScanFiles();
+  });
+
+  function sampleErrorText(e) {
+    switch (e && e.code) {
+      case 'cancelled': return '読み取りを中止しました。';
+      case 'not_granted': return 'Claude の利用が許可されなかったため読み取れません。下の「Claude アプリで読み取って貼り付ける」を使ってください。';
+      case 'sampling_disabled':
+      case 'not_declared':
+      case 'capability_disabled':
+      case 'capability_removed':
+      case 'images_unavailable': return 'この画面では Claude で画像を読み取れません。下の「Claude アプリで読み取って貼り付ける」を使ってください。';
+      case 'rate_limited': return e.reason === 'usage_limit'
+        ? 'Claude の利用上限に達しました。時間をおいてから、もう一度お試しください。'
+        : '混み合っています。少し待ってから、もう一度お試しください。';
+      case 'session_expired': return 'ログインの有効期限が切れました。claude.ai にログインし直してください。';
+      case 'image_rejected': return '画像を読み込めませんでした。別の写真を選ぶか、枚数を減らしてください。';
+      case 'invalid_json': return '読み取り結果の形式が崩れていました。もう一度「読み取る」を押してください。';
+      case 'refused': return 'この書類は読み取れませんでした。別の写真でお試しください。';
+      case 'empty_completion': return '読み取り結果が空でした。写真を見直して、もう一度お試しください。';
+      case 'prompt_too_large': return '送る内容が大きすぎます。枚数を減らしてください。';
+      default: return '読み取りに失敗しました。もう一度お試しください。';
+    }
+  }
+
+  function setScanBusy(busy) {
+    $('#scanStopBtn').hidden = !busy;
+    $('#scanInput').disabled = busy;
+    $('#scanRegisterBtn').disabled = busy;
+    renderScanFiles();
+  }
+
+  $('#scanReadBtn').addEventListener('click', async () => {
+    if (!scanFiles.length || !rt.sample || scanCtl) return;
+    const ctl = new AbortController();
+    scanCtl = ctl;
+    setScanBusy(true);
+    $('#scanResult').hidden = true;
+    let timer = null;
+    try {
+      setStatus('#scanStatus', '書類を画像にしています…');
+      const max = maxImages();
+      const images = [];
+      let dropped = 0;
+      for (const f of scanFiles) {
+        if (ctl.signal.aborted) throw { code: 'cancelled' };
+        const room = max - images.length;
+        if (f.kind === 'pdf') {
+          if (room <= 0) { dropped++; continue; }
+          const { images: pages, total } = await pdfToImages(f.file, room);
+          images.push(...pages);
+          dropped += total - pages.length;
+        } else {
+          if (room <= 0) { dropped++; continue; }
+          images.push(await resizeToJpeg(f.file, DOC_MAX, 0.85));
+        }
+      }
+      if (ctl.signal.aborted) throw { code: 'cancelled' };
+      const started = Date.now();
+      const tick = () => setStatus('#scanStatus', `Claude が読み取っています… ${Math.round((Date.now() - started) / 1000)} 秒` +
+        (dropped ? `（上限 ${max} ページを超えた ${dropped} ページは読み取りません）` : ''));
+      tick();
+      timer = setInterval(tick, 1000);
+      const value = await rt.sample.json(buildPrompt(), { images, modelTier: 'default', signal: ctl.signal });
+      const result = A.parseScanResult(JSON.stringify(value));
+      renderResult(result);
+      setStatus('#scanStatus', result.items.length
+        ? `${result.items.length} 件の作業を読み取りました。下で確認してください。`
+        : '作業が 1 件も見つかりませんでした。書類の写真を確認してください。', !result.items.length);
+    } catch (e) {
+      console.error(e);
+      const text = e && e.code ? sampleErrorText(e) : (e && e.message) || '読み取りに失敗しました。';
+      setStatus('#scanStatus', text, e && e.code !== 'cancelled');
+      if (e && ['not_granted', 'sampling_disabled', 'images_unavailable', 'not_declared', 'capability_disabled', 'capability_removed'].includes(e.code)) {
+        showPasteBox();
+      }
+    } finally {
+      clearInterval(timer);
+      scanCtl = null;
+      setScanBusy(false);
+    }
+  });
+
+  $('#scanStopBtn').addEventListener('click', () => { if (scanCtl) scanCtl.abort(); });
+
+  function showPasteBox() {
+    $('#promptText').value = buildPrompt();
+    $('#pasteBox').hidden = false;
+  }
+
+  $('#pasteImportBtn').addEventListener('click', () => {
+    const text = $('#pasteText').value;
+    if (!text.trim()) {
+      setStatus('#scanStatus', 'Claude の返答を貼り付けてください。', true);
+      return;
+    }
+    try {
+      const result = A.parseScanResult(text);
+      renderResult(result);
+      setStatus('#scanStatus', result.items.length ? `${result.items.length} 件の作業を取り込みました。下で確認してください。` : '作業が 1 件も見つかりませんでした。', !result.items.length);
+    } catch (err) {
+      setStatus('#scanStatus', err.message, true);
+    }
+  });
+
+  function field(type, value, attrs) {
+    const input = document.createElement('input');
+    input.type = type;
+    if (type === 'number') Object.assign(input, { min: '0', step: '1' });
+    Object.entries(attrs || {}).forEach(([k, v]) => input.setAttribute(k, v));
+    input.value = value ?? '';
+    return input;
+  }
+
+  function fillDatalist(sel, values) {
+    const dl = $(sel);
+    dl.innerHTML = '';
+    values.forEach((v) => dl.append(el('option', { value: v })));
+  }
+
+  function renderResult(result) {
+    $('#scanDate').value = result.date || today();
+    $('#scanOdometer').value = result.odometer ?? '';
+    $('#scanShop').value = result.shop;
+    fillDatalist('#scanContentList', A.uniqueContents(currentRecords()));
+    fillDatalist('#scanPartsList', A.partsFor(currentRecords(), ''));
+    const body = $('#scanBody');
+    body.innerHTML = '';
+    result.items.forEach((it) => {
+      const check = field('checkbox', '', { 'aria-label': '登録する' });
+      check.checked = true;
+      body.append(el('tr', null, [
+        el('td', null, [check]),
+        el('td', null, [field('text', it.content, { 'data-f': 'content', list: 'scanContentList', 'aria-label': 'メンテナンス内容' })]),
+        el('td', null, [field('text', it.parts, { 'data-f': 'parts', list: 'scanPartsList', 'aria-label': '使用部品' })]),
+        el('td', null, [field('number', it.partsCost, { 'data-f': 'partsCost', 'aria-label': '部品代' })]),
+        el('td', null, [field('number', it.laborCost, { 'data-f': 'laborCost', 'aria-label': '工賃' })]),
+        el('td', null, [field('text', it.note, { 'data-f': 'note', 'aria-label': '備考' })]),
+      ]));
+    });
+    $('#scanAll').checked = true;
+    $('#scanKeepWrap').hidden = !rt.assets || !scanFiles.length;
+    setStatus('#scanRegisterStatus', '');
+    $('#scanResult').hidden = !result.items.length;
+    if (result.items.length) $('#scanResult').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+
+  $('#scanAll').addEventListener('change', (e) => {
+    $('#scanBody').querySelectorAll('input[type="checkbox"]').forEach((c) => { c.checked = e.target.checked; });
+  });
+
+  $('#scanRegisterBtn').addEventListener('click', async () => {
+    const date = $('#scanDate').value;
+    if (!date) {
+      setStatus('#scanRegisterStatus', '日付を入力してください。', true);
+      $('#scanDate').focus();
+      return;
+    }
+    const shop = $('#scanShop').value.trim();
+    const rows = [];
+    for (const tr of $('#scanBody').querySelectorAll('tr')) {
+      if (!tr.querySelector('input[type="checkbox"]').checked) continue;
+      const get = (f) => tr.querySelector(`[data-f="${f}"]`).value.trim();
+      if (!get('content')) {
+        setStatus('#scanRegisterStatus', 'メンテナンス内容が空の行があります。入力するか、チェックを外してください。', true);
+        tr.querySelector('[data-f="content"]').focus();
+        return;
+      }
+      rows.push({
+        date,
+        odometer: $('#scanOdometer').value,
+        content: get('content'),
+        parts: get('parts'),
+        partsCost: get('partsCost'),
+        laborCost: get('laborCost'),
+        note: [shop, get('note')].filter(Boolean).join(' / '),
+      });
+    }
+    if (!rows.length) {
+      setStatus('#scanRegisterStatus', '登録する行にチェックを入れてください。', true);
+      return;
+    }
+
+    const btn = $('#scanRegisterBtn');
+    btn.disabled = true;
+    try {
+      // 書類を保存（再試行のときは保存済みのものを使う）
+      const files = [];
+      if (rt.assets && !$('#scanKeepWrap').hidden && $('#scanKeep').checked) {
+        for (const [i, f] of scanFiles.entries()) {
+          if (!f.assetId) {
+            setStatus('#scanRegisterStatus', `書類を保存しています… ${i + 1} / ${scanFiles.length}`);
+            const d = await prepareDoc(f.file);
+            const res = await uploadAsset(d.blob, d.type);
+            f.assetId = res.id;
+            f.savedKind = d.kind;
+          }
+          files.push({ id: f.assetId, kind: f.savedKind || f.kind, name: f.name });
+        }
+      }
+      const vehicleId = current().id;
+      const added = rows.map((r) => Object.assign(r, { id: newId(), vehicleId, createdAt: Date.now(), files: files.slice() }));
+      records.push(...added);
+      renderContentOptions();
+      renderRecords();
+      renderAnalysis();
+      for (const [i, rec] of added.entries()) {
+        setStatus('#scanRegisterStatus', `登録しています… ${i + 1} / ${added.length}`);
+        await writeRecord(rec);
+      }
+      scanFiles.forEach((f) => { delete f.assetId; });
+      $('#scanDialog').close();
+      resetScan();
+      setBanner(`${added.length} 件の記録を登録しました。`);
+      setTimeout(() => { if ($('#banner').textContent.endsWith('登録しました。')) setBanner(''); }, 4000);
+      refreshStorage();
+    } catch (err) {
+      console.error(err);
+      setStatus('#scanRegisterStatus', err && ['too_large', 'unsupported_type', 'quota_or_state', 'rate_limited', 'upstream_auth', 'store_unavailable'].includes(err.code)
+        ? assetErrorText(err) + '「書類を記録に添付して保存する」を外すと、書類なしで登録できます。'
+        : (err && err.code ? dbErrorText(err) : (err.message || '登録できませんでした。')), true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  function resetScan() {
+    scanFiles.forEach((f) => { if (f.thumb) URL.revokeObjectURL(f.thumb); });
+    scanFiles = [];
+    $('#scanBody').innerHTML = '';
+    $('#scanResult').hidden = true;
+    $('#pasteText').value = '';
+    setStatus('#scanStatus', '');
+    setStatus('#scanFileStatus', '');
+    setStatus('#scanRegisterStatus', '');
+    renderScanFiles();
+  }
+
+  $('#scanOpenBtn').addEventListener('click', () => {
+    $('#scanMax').textContent = String(maxImages());
+    if (!rt.imageCaps) {
+      setStatus('#scanStatus', 'この画面では Claude で画像を読み取れません。下の「Claude アプリで読み取って貼り付ける」を使ってください。', true);
+      showPasteBox();
+    } else {
+      $('#promptText').value = buildPrompt();
+    }
+    renderScanFiles();
+    $('#scanDialog').showModal();
+  });
+
+  $('#scanDialog').addEventListener('close', () => { if (scanCtl) scanCtl.abort(); });
+
+  // ---------- 描画 ----------
+  function renderAll(openIfEmpty) {
+    renderVehicleSelect();
+    renderVehicleForm(openIfEmpty);
+    renderContentOptions();
+    renderRecords();
+    renderAnalysis();
+  }
+
+  function normalizeGarage(data) {
+    const vehicles = (Array.isArray(data && data.vehicles) ? data.vehicles : [])
+      .filter((v) => v && typeof v.id === 'string')
+      .map((v) => ({ id: v.id, info: Object.assign({}, v.info) }));
+    if (!vehicles.length) vehicles.push({ id: DEFAULT_VEHICLE_ID, info: {} });
+    const currentId = vehicles.some((v) => v.id === data.currentId) ? data.currentId : vehicles[0].id;
+    return { vehicles, currentId };
+  }
+
+  function normalizeRecord(doc) {
+    const d = doc.data() || {};
+    const r = { id: doc.id, vehicleId: String(d.vehicleId || DEFAULT_VEHICLE_ID), createdAt: d.createdAt || 0 };
+    RECORD_FIELDS.forEach((f) => { r[f] = d[f] === null || d[f] === undefined ? '' : String(d[f]); });
+    r.files = Array.isArray(d.files) ? d.files.filter((f) => f && typeof f.id === 'string') : [];
+    return r;
+  }
+
+  // ---------- 起動 ----------
+  async function init() {
+    renderAll(true);
+    inputRow.querySelector('[data-f="date"]').value = today();
+
+    if (!window.claude || typeof window.claude.use !== 'function') {
+      setBanner('このページは claude.ai で開くと記録を保存できます。', true);
+      return;
+    }
+    const use = (n) => Promise.resolve().then(() => window.claude.use(n)).catch(() => null);
+    const [db, user, assets, sample, downloads] = await Promise.all(['db', 'user', 'assets', 'sample', 'downloads'].map(use));
+    Object.assign(rt, { db, assets, sample, downloads });
+    const uid = user ? await user.id().catch(() => null) : null;
+    if (!db || !uid) {
+      setBanner('記録を保存するには、claude.ai にログインした状態でこのページを開いてください。', true);
+      return;
+    }
+    if (sample) {
+      const caps = await sample.limits().catch(() => null);
+      rt.imageCaps = caps && caps.images ? caps.images : null;
+    }
+    $('#scanInput').accept = rt.imageCaps ? rt.imageCaps.mediaTypes.concat(['application/pdf', '.pdf']).join(',') : $('#scanInput').accept;
+
+    garageRef = db.doc('data/users/' + uid + '/garage');
+    recordsCol = garageRef.collection('records');
+
+    let garageConfirmed = false;
+    let recordsConfirmed = false;
+    const loadTimer = setTimeout(() => {
+      if (!ready) setBanner('保存先にまだ接続できません。通信状態を確認してください（接続でき次第、表示されます）。', true);
+    }, 10000);
+    const maybeReady = () => {
+      if (ready || !garageConfirmed || !recordsConfirmed) return;
+      ready = true;
+      clearTimeout(loadTimer);
+      $('#main').inert = false;
+      if (!$('#banner').classList.contains('error') || /接続/.test($('#banner').textContent)) setBanner('');
+      renderAll(true);
+    };
+
+    garageRef.onSnapshot((snap) => {
+      if (!snap.metadata.fromCache) garageConfirmed = true;
+      if (!garageDirty) {
+        const next = snap.exists ? normalizeGarage(snap.data()) : null;
+        if (next && JSON.stringify(next) !== JSON.stringify(garage)) {
+          const switched = next.currentId !== garage.currentId;
+          garage = next;
+          renderVehicleSelect();
+          renderVehicleForm(switched || !ready);
+          if (switched) {
+            renderContentOptions();
+            renderRecords();
+            renderAnalysis();
+          }
+        }
+      }
+      maybeReady();
+    }, (e) => {
+      clearTimeout(loadTimer);
+      setBanner('車両情報を読み込めませんでした。' + dbErrorText(e), true);
+    });
+
+    recordsCol.onSnapshot((snap) => {
+      if (!snap.metadata.fromCache) recordsConfirmed = true;
+      const local = new Map(records.map((r) => [r.id, r]));
+      const next = snap.docs.filter((d) => !deleting.has(d.id)).map((d) => {
+        // 書き込み待ちの記録は手元の内容を優先する
+        if (chains.has('r:' + d.id) && local.has(d.id)) return local.get(d.id);
+        return normalizeRecord(d);
+      });
+      // まだ届いていない、手元で追加したばかりの記録を残す
+      const ids = new Set(next.map((r) => r.id));
+      records.forEach((r) => { if (!ids.has(r.id) && chains.has('r:' + r.id)) next.push(r); });
+      next.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      const changed = JSON.stringify(next) !== JSON.stringify(records);
+      records = next;
+      if (changed) {
+        renderContentOptions();
+        renderRecordsKeepFocus();
+        renderAnalysis();
+        if ($('#docDialog').open) renderDocs();
+      }
+      maybeReady();
+    }, (e) => {
+      clearTimeout(loadTimer);
+      setBanner('メンテナンス履歴を読み込めませんでした。' + dbErrorText(e), true);
+    });
+
+    refreshStorage();
+  }
+
+  init();
+})();
+
+</script>

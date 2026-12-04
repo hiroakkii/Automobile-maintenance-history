@@ -38,3 +38,20 @@
 | `js/scan.js` | 写真からの読み取り（指示文のコピーと、Claude の返答の取り込み） |
 | `vendor/xlsx.full.min.js` | Excel 出力ライブラリ [SheetJS](https://sheetjs.com/) 0.18.5（Apache-2.0） |
 | `test.js` | ロジックのテスト（`node test.js`） |
+| `artifact/` | claude.ai アーティファクト版（下記） |
+
+## アーティファクト版（claude.ai）
+
+claude.ai 上で動く版です。公開先: https://claude.ai/artifact/JnZURwfUqx4zSUjoh7cgwE （非公開。共有は Share メニューから）
+
+- 記録はアーティファクトのデータベースに、開いた人ごとに別々に保存されます（別の端末でも同じ記録を開けます）
+- 車体の写真と、明細書の写真・PDF はアーティファクトのファイル保存領域に保存し、記録の「書類」から見られます
+- 「写真・PDFから読み取り」で、ページ上から直接 Claude に読み取らせます（API キー不要。開いた人の Claude の利用枠を使います）。PDF はページごとに画像にして送ります
+- HTML 版のバックアップ（JSON）を取り込むと、車両として追加されます（写真も移行されます）
+
+| パス | 内容 |
+| --- | --- |
+| `artifact/page.html` | 画面（`build.js` で下の 3 つを埋め込みます） |
+| `artifact/style.css` | スタイル |
+| `artifact/app.js` | 画面操作・保存（db / assets）・読み取り（sample）・Excel 出力 |
+| `artifact/build.js` | `node artifact/build.js` で公開用の `artifact/dist/maintenance-log.html` を作ります（`js/analysis.js` を共用） |

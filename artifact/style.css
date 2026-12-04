@@ -1,0 +1,454 @@
+/*
+VOICE: 整備工場の記録簿のように、落ち着いた事務的な言葉。手順は短く、数字は正確に。
+IDEA: 罫線で区切った帳簿の紙面。強い表現は上段のナンバープレートだけに使う。
+PICTURE: 薄い緑がかった紙に、深緑の罫と見出し。白地緑字のナンバープレート。
+COLOUR: 紙 #eef1ee / 墨 #16201b / 深緑 #1b5e3b / 警告 #b3372c。ダークでは暗い紙に明るい緑。
+TYPE: BIZ UDPGothic（読みやすさ優先のUDフォント）。数字は等幅表示。
+LAYOUT: 上段に車両（写真・ナンバー・要点）、下に帳簿シートを縦に並べる。表は横スクロール。
+*/
+:root {
+  color-scheme: light;
+  --paper: #eef1ee;
+  --sheet: #fbfcfa;
+  --ink: #16201b;
+  --muted: #5a685f;
+  --rule: #c8d0ca;
+  --rule-strong: #8d9a92;
+  --green: #1b5e3b;
+  --green-ink: #ffffff;
+  --green-tint: #e2eee6;
+  --alert: #b3372c;
+  --plate-bg: #ffffff;
+  --head-bg: #1b5e3b;
+  --head-fg: #ffffff;
+  --backdrop: rgb(0 0 0 / 0.45);
+
+  --step-0: 0.875rem;
+  --step-1: 1rem;
+  --step-2: 1.25rem;
+  --step-3: 1.75rem;
+  --gutter-l: max(5vw, 16px, env(safe-area-inset-left));
+  --gutter-r: max(5vw, 16px, env(safe-area-inset-right));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #111613;
+    --sheet: #18201c;
+    --ink: #e7ede9;
+    --muted: #9aa8a0;
+    --rule: #2d3a33;
+    --rule-strong: #4c5d54;
+    --green: #5fb68a;
+    --green-ink: #0f1a14;
+    --green-tint: #1d2c24;
+    --alert: #f08174;
+    --plate-bg: #f4f7f4;
+    --head-bg: #0c2a1b;
+    --head-fg: #e7ede9;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #111613;
+  --sheet: #18201c;
+  --ink: #e7ede9;
+  --muted: #9aa8a0;
+  --rule: #2d3a33;
+  --rule-strong: #4c5d54;
+  --green: #5fb68a;
+  --green-ink: #0f1a14;
+  --green-tint: #1d2c24;
+  --alert: #f08174;
+  --plate-bg: #f4f7f4;
+  --head-bg: #0c2a1b;
+  --head-fg: #e7ede9;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  font-family: "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  font-size: var(--step-0);
+  line-height: 1.65;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+h1, h2, h3 { margin: 0; line-height: 1.3; font-weight: 700; }
+h2 { font-size: var(--step-2); }
+h3 { font-size: var(--step-1); margin: 28px 0 8px; }
+
+/* ---------- ヘッダー ---------- */
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px var(--gutter-r) 10px var(--gutter-l);
+  background: var(--head-bg);
+  color: var(--head-fg);
+}
+.app-header h1 { font-size: var(--step-1); letter-spacing: 0.04em; }
+.vehicle-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vehicle-switch select { max-width: 60vw; }
+.app-header select, .app-header button {
+  background: transparent;
+  color: inherit;
+  border-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+.app-header select option { color: #16201b; background: #fff; }
+.app-header button.danger { color: inherit; }
+.app-header button:hover:not(:disabled) { background: color-mix(in srgb, currentColor 14%, transparent); }
+
+.banner {
+  margin: 0;
+  padding: 8px var(--gutter-r) 8px var(--gutter-l);
+  background: var(--green-tint);
+  color: var(--ink);
+  border-bottom: 1px solid var(--rule);
+}
+.banner.error { background: color-mix(in srgb, var(--alert) 14%, var(--sheet)); color: var(--ink); }
+
+main { max-width: calc(1200px + 10vw); margin: 0 auto; padding: 20px var(--gutter-r) 48px var(--gutter-l); }
+main[inert] { opacity: 0.6; }
+
+/* ---------- 車両（ナンバープレート） ---------- */
+.vehicle { padding: 8px 0 24px; }
+.vehicle-top { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px; }
+
+.photo { flex: none; width: 240px; margin: 0; }
+.photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--rule-strong);
+  background: var(--sheet);
+}
+.photo-empty {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border: 2px dashed var(--rule-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+.photo-empty:hover:not(:disabled) { border-color: var(--green); color: var(--green); background: var(--green-tint); }
+.photo-actions { display: flex; gap: 8px; margin-top: 6px; }
+
+.plate {
+  --plate-w: 264px;
+  position: relative;
+  flex: none;
+  width: var(--plate-w);
+  aspect-ratio: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  background: var(--plate-bg);
+  color: #1b5e3b;
+  border: 2px solid #1b5e3b;
+  border-radius: 9px;
+  box-shadow: 0 0 0 5px var(--plate-bg), 0 0 0 6px color-mix(in srgb, var(--ink) 25%, transparent);
+  font-weight: 700;
+  text-align: center;
+  overflow: hidden;
+}
+.plate::before, .plate::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, #1b5e3b 35%, #fff);
+}
+.plate::before { left: 9px; }
+.plate::after { right: 9px; }
+.plate-region { font-size: 1.35rem; letter-spacing: 0.08em; line-height: 1.1; min-height: 1.1em; }
+.plate-serial {
+  font-size: 2.6rem;
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.plate.is-empty { color: #7d8c83; border-color: #7d8c83; border-style: dashed; }
+.plate.is-empty .plate-serial { font-size: 1.05rem; font-weight: 400; letter-spacing: 0; }
+
+.vehicle-name { min-width: 0; flex: 1 1 320px; }
+.vehicle-name h2 { font-size: var(--step-3); margin-bottom: 10px; overflow-wrap: anywhere; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; }
+.facts div { min-width: 120px; }
+.facts dt { font-size: 0.75rem; color: var(--muted); }
+.facts dd { margin: 0; font-size: var(--step-1); font-weight: 600; font-variant-numeric: tabular-nums; }
+.facts dd.alert { color: var(--alert); }
+
+.vehicle-edit { margin-top: 20px; border-top: 1px solid var(--rule); padding-top: 10px; }
+.vehicle-edit summary { cursor: pointer; color: var(--muted); width: fit-content; padding: 2px 0; }
+.vehicle-edit summary:hover { color: var(--ink); }
+.vehicle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
+  gap: 12px 20px;
+  margin-top: 12px;
+}
+.vehicle-grid label { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 0.8rem; }
+.vehicle-grid label.wide { grid-column: 1 / -1; }
+.vehicle-grid input { color: var(--ink); width: 100%; }
+
+/* ---------- セクション（帳簿の1ページ） ---------- */
+.sheet {
+  background: var(--sheet);
+  border-top: 3px solid var(--green);
+  border-bottom: 1px solid var(--rule);
+  padding: 18px 20px 20px;
+  margin-bottom: 28px;
+}
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+.sheet > h2 { margin-bottom: 14px; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.toolbar label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.toolbar select { color: var(--ink); max-width: 100%; }
+
+/* ---------- フォーム部品 ---------- */
+input, select, button, textarea {
+  font: inherit;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  padding: 6px 8px;
+  min-height: 34px;
+}
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible, textarea:focus-visible, a:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.app-header select:focus-visible, .app-header button:focus-visible { outline-color: #fff; }
+
+button { cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { background: var(--green-tint); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.primary { background: var(--green); color: var(--green-ink); border-color: var(--green); font-weight: 700; }
+button.primary:hover:not(:disabled) { background: var(--green); filter: brightness(1.12); }
+button.danger { color: var(--alert); border-color: var(--alert); background: transparent; }
+button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--alert) 12%, transparent); }
+button.small { padding: 2px 8px; min-height: 28px; font-size: 0.8rem; }
+
+.file-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 34px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  padding: 6px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.file-btn.primary { background: var(--green); color: var(--green-ink); border-color: var(--green); font-weight: 700; }
+.file-btn:hover { background: var(--green-tint); }
+.file-btn.primary:hover { background: var(--green); filter: brightness(1.12); }
+.file-btn:focus-within { outline: 2px solid var(--green); outline-offset: 1px; }
+.file-btn input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; padding: 0; }
+
+.hint { color: var(--muted); font-size: 0.8rem; margin: 10px 0 0; max-width: 70ch; }
+.status { color: var(--muted); }
+.status.error { color: var(--alert); }
+
+/* ---------- 表 ---------- */
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 5px 8px; text-align: left; vertical-align: middle; }
+td { border-bottom: 1px solid var(--rule); }
+thead th {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  border-bottom: 2px solid var(--rule-strong);
+}
+tfoot th { border-top: 2px solid var(--rule-strong); padding-top: 8px; font-variant-numeric: tabular-nums; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.right { text-align: right; }
+td.total { font-weight: 700; }
+
+#recordTable { min-width: 1180px; }
+#recordTable th[data-sort] { cursor: pointer; user-select: none; }
+#recordTable th[data-sort]:hover { color: var(--ink); }
+#recordTable th.sorted-asc, #recordTable th.sorted-desc { color: var(--green); }
+#recordTable th.sorted-asc::after { content: " ▲"; font-size: 0.7em; }
+#recordTable th.sorted-desc::after { content: " ▼"; font-size: 0.7em; }
+#recordTable th:nth-child(1) { width: 150px; }
+#recordTable th:nth-child(2) { width: 110px; }
+#recordTable th:nth-child(3), #recordTable th:nth-child(4) { width: 190px; }
+#recordTable th:nth-child(5), #recordTable th:nth-child(6), #recordTable th:nth-child(7) { width: 100px; }
+#recordTable th:nth-child(8) { min-width: 150px; }
+#recordTable th:nth-child(9) { width: 64px; }
+#recordTable th:nth-child(10) { width: 64px; }
+
+/* 登録済みの行は罫線上の文字のように見せ、触れたときだけ入力欄になる */
+#recordBody td input, #recordBody td select {
+  width: 100%;
+  border-color: transparent;
+  background: transparent;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+#recordBody td input:hover, #recordBody td select:hover { border-color: var(--rule-strong); }
+#recordBody td input:focus-visible, #recordBody td select:focus-visible { background: var(--sheet); }
+#recordBody td input[type="number"], #recordTable .input-row td input[type="number"] { text-align: right; }
+
+.input-row td { background: var(--green-tint); border-bottom: 2px solid var(--green); }
+.input-row td:first-child { box-shadow: inset 4px 0 0 var(--green); }
+.input-row td input, .input-row td select { width: 100%; }
+
+.picker { display: flex; flex-direction: column; gap: 3px; min-width: 150px; }
+.picker select, .picker input { width: 100%; }
+
+.doc-btn { font-variant-numeric: tabular-nums; }
+.doc-btn.none { color: var(--muted); border-style: dashed; }
+
+tr.empty td { color: var(--muted); text-align: center; padding: 22px 8px; }
+
+/* ---------- 間隔分析 ---------- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  margin: 14px 0 18px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.stat { padding: 10px 14px; border-left: 1px solid var(--rule); }
+.stat:first-child { border-left: 0; padding-left: 0; }
+.stat-label { display: block; font-size: 0.75rem; color: var(--muted); }
+.stat-value { font-size: var(--step-1); white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+#summaryTable a { color: var(--green); font-weight: 600; }
+#summaryTable a:hover { text-decoration-thickness: 2px; }
+
+/* ---------- データ ---------- */
+.meter { margin-top: 14px; max-width: 480px; }
+.meter-bar { height: 8px; background: var(--rule); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+.meter-bar span { display: block; height: 100%; width: 0; background: var(--green); }
+
+/* ---------- ダイアログ ---------- */
+dialog {
+  width: min(1040px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0 20px 20px;
+  border: 0;
+  border-top: 3px solid var(--green);
+  border-radius: 6px;
+  background: var(--sheet);
+  color: var(--ink);
+}
+dialog::backdrop { background: var(--backdrop); }
+dialog.narrow { width: min(460px, calc(100vw - 24px)); padding-top: 18px; }
+.dialog-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0 10px;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--rule);
+  z-index: 1;
+}
+.dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+#confirmText { margin: 0; white-space: pre-line; }
+
+.scan-step { padding: 4px 0 14px; border-bottom: 1px solid var(--rule); }
+.scan-step:last-child { border-bottom: 0; }
+.scan-step h3 { margin-top: 14px; }
+.scan-steps { margin: 0; padding-left: 1.4em; }
+.scan-steps > li::marker { font-weight: 700; color: var(--green); }
+.scan-steps h3 { display: inline-block; }
+.scan-run { margin-top: 10px; }
+
+.file-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.file-list li {
+  position: relative;
+  width: 120px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 4px;
+  font-size: 0.75rem;
+}
+.file-list .thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  background: var(--green-tint);
+  color: var(--green);
+  font-weight: 700;
+  border-radius: 2px;
+}
+.file-list .fname { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.file-list button { position: absolute; top: 6px; right: 6px; min-height: 0; padding: 0 6px; line-height: 1.5; }
+
+.scan-common { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 10px 0 12px; }
+.scan-common label { display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; color: var(--muted); }
+.scan-common input { color: var(--ink); }
+#scanTable { min-width: 860px; }
+#scanTable td input:not([type="checkbox"]) { width: 100%; }
+#scanTable td input[type="number"] { text-align: right; }
+#scanTable th:first-child, #scanTable td:first-child { width: 36px; text-align: center; }
+#scanTable th:nth-child(3) { width: 36%; }
+#scanTable th:nth-child(4), #scanTable th:nth-child(5) { width: 110px; }
+input[type="checkbox"] { min-height: 0; width: 18px; height: 18px; vertical-align: middle; }
+.check-label { display: inline-flex; align-items: center; gap: 6px; }
+
+.paste-box textarea { display: block; width: 100%; margin-top: 8px; font-size: 0.85rem; resize: vertical; }
+.paste-box summary { cursor: pointer; color: var(--muted); width: fit-content; }
+
+.doc-view { display: grid; gap: 16px; margin-top: 14px; }
+.doc-view figure { margin: 0; }
+.doc-view img { display: block; max-width: 100%; height: auto; border: 1px solid var(--rule); }
+.doc-view figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 0.8rem; }
+.doc-view a { color: var(--green); font-weight: 600; }
+.pdf-card { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--rule); border-radius: 4px; }
+.pdf-card .tag { font-weight: 700; color: var(--green); }
+
+@media (max-width: 640px) {
+  .sheet { padding: 14px 12px 16px; }
+  .plate { --plate-w: 100%; max-width: 300px; }
+  .photo { width: 100%; max-width: 300px; }
+  .vehicle-name h2 { font-size: var(--step-2); }
+  .stat { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); }
+  .stat:first-child { border-top: 0; }
+  dialog { padding: 0 12px 16px; }
+  #searchText { width: 100%; }
+}
+
+@media print {
+  .app-header, .toolbar, .input-row, button, .hint, .vehicle-edit, .banner { display: none !important; }
+  .sheet { border-top-color: #000; }
+}
+
+#searchText { width: 200px; }

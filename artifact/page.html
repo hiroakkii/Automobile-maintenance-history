@@ -1,0 +1,287 @@
+<title>整備記録帳</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
+<style>
+/*@style*/
+</style>
+
+<header class="app-header">
+  <h1>整備記録帳</h1>
+  <div class="vehicle-switch">
+    <label for="vehicleSelect">車両</label>
+    <select id="vehicleSelect"></select>
+    <button type="button" id="addVehicleBtn">＋ 車両追加</button>
+    <button type="button" id="deleteVehicleBtn" class="danger">車両削除</button>
+  </div>
+</header>
+<p class="banner" id="banner" role="status">読み込み中…</p>
+
+<main id="main" inert>
+  <!-- 上段：車両の基本情報 -->
+  <section class="vehicle" aria-labelledby="vehicleTitle">
+    <div class="vehicle-top">
+      <figure class="photo">
+        <img id="photoImg" alt="車体の写真" hidden>
+        <button type="button" id="photoPick" class="photo-empty">車体の写真を登録</button>
+        <div class="photo-actions" id="photoActions" hidden>
+          <button type="button" id="photoChange" class="small">変更</button>
+          <button type="button" id="photoRemove" class="small danger">削除</button>
+        </div>
+        <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+      </figure>
+      <div class="plate" id="plateView" role="img" aria-label="登録番号">
+        <span class="plate-region"></span>
+        <span class="plate-serial"></span>
+      </div>
+      <div class="vehicle-name">
+        <h2 id="vehicleTitle"></h2>
+        <dl class="facts">
+          <div><dt>型式</dt><dd id="factModel"></dd></div>
+          <div><dt>初度登録</dt><dd id="factFirstReg"></dd></div>
+          <div><dt>車検満了</dt><dd id="factInspection"></dd></div>
+        </dl>
+      </div>
+    </div>
+    <details class="vehicle-edit" open>
+      <summary>車両情報を編集</summary>
+      <form id="vehicleForm" class="vehicle-grid">
+        <label>車名<input name="name" placeholder="例: プリウス"></label>
+        <label>メーカー<input name="maker" placeholder="例: トヨタ"></label>
+        <label>型式<input name="model" placeholder="例: DAA-ZVW30"></label>
+        <label>初度登録年月<input name="firstRegistration" type="month"></label>
+        <label>登録番号（ナンバー）<input name="plate" placeholder="例: 品川 300 あ 12-34"></label>
+        <label>車台番号<input name="vin" placeholder="例: ZVW30-1234567"></label>
+        <label>原動機の型式<input name="engine" placeholder="例: 2ZR"></label>
+        <label>購入日<input name="purchaseDate" type="date"></label>
+        <label>購入時走行距離 (km)<input name="purchaseOdometer" type="number" min="0" step="1"></label>
+        <label>車検満了日<input name="inspectionExpiry" type="date"></label>
+        <label class="wide">メモ<input name="memo" placeholder="色、グレードなど"></label>
+      </form>
+      <p class="hint">入力内容は自動で保存されます。</p>
+    </details>
+  </section>
+
+  <!-- メンテナンス履歴 -->
+  <section class="sheet">
+    <div class="section-head">
+      <h2>メンテナンス履歴</h2>
+      <div class="toolbar">
+        <label>検索
+          <input type="search" id="searchText" placeholder="部品名・品番・内容など">
+        </label>
+        <label>内容で絞り込み
+          <select id="filterContent"><option value="">（すべて）</option></select>
+        </label>
+        <label>並び替え
+          <select id="sortSelect">
+            <option value="date:desc">日付（新しい順）</option>
+            <option value="date:asc">日付（古い順）</option>
+            <option value="content:asc">メンテナンス内容（昇順）</option>
+            <option value="content:desc">メンテナンス内容（降順）</option>
+            <option value="odometer:asc">走行距離（少ない順）</option>
+            <option value="odometer:desc">走行距離（多い順）</option>
+            <option value="total:desc">合計金額（高い順）</option>
+          </select>
+        </label>
+        <button type="button" id="scanOpenBtn">写真・PDFから読み取り</button>
+        <button type="button" id="exportExcelBtn" class="primary">Excel出力</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table id="recordTable">
+        <thead>
+          <tr>
+            <th data-sort="date">日付</th>
+            <th data-sort="odometer">走行距離 (km)</th>
+            <th data-sort="content">メンテナンス内容</th>
+            <th data-sort="parts">使用部品</th>
+            <th data-sort="partsCost">部品代 (円)</th>
+            <th data-sort="laborCost">工賃 (円)</th>
+            <th data-sort="total">合計 (円)</th>
+            <th data-sort="note">備考</th>
+            <th>書類</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="input-row" id="inputRow">
+            <td><input data-f="date" type="date" aria-label="日付"></td>
+            <td><input data-f="odometer" type="number" min="0" step="1" placeholder="km" aria-label="走行距離"></td>
+            <td data-slot="content"></td>
+            <td data-slot="parts"></td>
+            <td><input data-f="partsCost" type="number" min="0" step="1" placeholder="0" aria-label="部品代"></td>
+            <td><input data-f="laborCost" type="number" min="0" step="1" placeholder="0" aria-label="工賃"></td>
+            <td class="num" id="inputTotal">0</td>
+            <td><input data-f="note" placeholder="店舗など" aria-label="備考"></td>
+            <td></td>
+            <td><button type="button" id="addRecordBtn" class="primary">追加</button></td>
+          </tr>
+        </tbody>
+        <tbody id="recordBody"></tbody>
+        <tfoot>
+          <tr>
+            <th colspan="4" class="right">合計（表示中 <span id="rowCount">0</span> 件）</th>
+            <th class="num" id="sumParts">0</th>
+            <th class="num" id="sumLabor">0</th>
+            <th class="num" id="sumTotal">0</th>
+            <th colspan="3"></th>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <p class="hint">セルを直接編集すると保存されます。見出しをクリックすると並び替えできます。「メンテナンス内容」「使用部品」は過去の入力からリストで選べ、リストにないものは「✎ 手入力…」で入力できます（使用部品は選んだメンテナンス内容で過去に使った部品が出ます）。「書類」から明細書の写真・PDF を見たり追加したりできます。</p>
+  </section>
+
+  <!-- 間隔分析 -->
+  <section class="sheet">
+    <h2>同じ内容のメンテナンス間隔</h2>
+    <div class="toolbar">
+      <label>メンテナンス内容
+        <select id="intervalContent"></select>
+      </label>
+    </div>
+    <div id="intervalDetail"></div>
+
+    <h3>内容別サマリー</h3>
+    <div class="table-wrap">
+      <table id="summaryTable">
+        <thead>
+          <tr>
+            <th>メンテナンス内容</th>
+            <th>回数</th>
+            <th>前回実施日</th>
+            <th>前回走行距離 (km)</th>
+            <th>平均間隔（期間）</th>
+            <th>平均間隔（距離 km）</th>
+            <th>前回からの経過</th>
+            <th>費用合計 (円)</th>
+          </tr>
+        </thead>
+        <tbody id="summaryBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sheet">
+    <h2>データ</h2>
+    <p class="hint">記録はあなたのアカウントに保存され、ほかの人には見えません。別のブラウザ・スマホからでも同じ記録を開けます。以前の HTML 版のバックアップ（JSON）を取り込むと、車両として追加されます。</p>
+    <div class="toolbar scan-run">
+      <button type="button" id="backupBtn">バックアップ（JSON）を保存</button>
+      <label class="file-btn">バックアップを取り込む
+        <input type="file" id="restoreInput" accept="application/json,.json">
+      </label>
+      <span id="dataStatus" class="status" role="status"></span>
+    </div>
+    <div class="meter" id="storageMeter" hidden>
+      <span id="storageText" class="hint"></span>
+      <div class="meter-bar"><span id="storageBar"></span></div>
+    </div>
+  </section>
+</main>
+
+<!-- 写真・PDF からの読み取り -->
+<dialog id="scanDialog" aria-labelledby="scanTitle">
+  <div class="dialog-head">
+    <h2 id="scanTitle">明細書の写真・PDF から読み取り</h2>
+    <button type="button" class="small" data-close>閉じる</button>
+  </div>
+
+  <ol class="scan-steps" id="scanSteps">
+    <li class="scan-step">
+      <h3>書類を選ぶ</h3>
+      <p class="hint">整備明細書・請求書・領収書・整備記録簿の写真か PDF を選んでください。1 回の整備分なら複数枚をまとめて選べます（最大 <span id="scanMax">5</span> ページ）。</p>
+      <div class="toolbar">
+        <label class="file-btn primary">写真・PDF を選ぶ
+          <input type="file" id="scanInput" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.pdf" multiple>
+        </label>
+        <span id="scanFileStatus" class="status" role="status"></span>
+      </div>
+      <ul class="file-list" id="scanFileList"></ul>
+    </li>
+    <li class="scan-step">
+      <h3>Claude で読み取る</h3>
+      <p class="hint">読み取りにはあなたの Claude の利用枠を使います。初回は利用の許可を求められます。30 秒〜1 分ほどかかります。</p>
+      <div class="toolbar scan-run">
+        <button type="button" id="scanReadBtn" class="primary" disabled>読み取る</button>
+        <button type="button" id="scanStopBtn" hidden>中止</button>
+        <span id="scanStatus" class="status" role="status"></span>
+      </div>
+    </li>
+  </ol>
+
+  <details class="paste-box scan-step" id="pasteBox" hidden>
+    <summary>Claude アプリで読み取って貼り付ける</summary>
+    <p class="hint">この画面から Claude を使えないときの方法です。下の指示文をコピーし、Claude アプリで書類の写真と一緒に送って、返答をまるごと下の欄に貼り付けてください。</p>
+    <textarea id="promptText" readonly rows="8"></textarea>
+    <textarea id="pasteText" rows="6" placeholder="ここに Claude の返答を貼り付け"></textarea>
+    <div class="toolbar scan-run">
+      <button type="button" id="pasteImportBtn" class="primary">取り込む</button>
+    </div>
+  </details>
+
+  <section class="scan-step" id="scanResult" hidden>
+    <h3>読み取り結果を確認</h3>
+    <p class="hint">AI の読み取りは間違えることがあります。書類と見比べて直してから登録してください。</p>
+    <div class="scan-common">
+      <label>日付<input type="date" id="scanDate"></label>
+      <label>走行距離 (km)<input type="number" id="scanOdometer" min="0" step="1"></label>
+      <label>店舗<input id="scanShop"></label>
+    </div>
+    <div class="table-wrap">
+      <table id="scanTable">
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="scanAll" checked aria-label="すべて選択"></th>
+            <th>メンテナンス内容</th>
+            <th>使用部品（品名・規格・品番）</th>
+            <th>部品代 (円)</th>
+            <th>工賃 (円)</th>
+            <th>備考</th>
+          </tr>
+        </thead>
+        <tbody id="scanBody"></tbody>
+      </table>
+    </div>
+    <datalist id="scanContentList"></datalist>
+    <datalist id="scanPartsList"></datalist>
+    <div class="toolbar scan-run">
+      <label class="check-label" id="scanKeepWrap"><input type="checkbox" id="scanKeep" checked> 書類を記録に添付して保存する</label>
+      <button type="button" id="scanRegisterBtn" class="primary">選んだ行を履歴に登録</button>
+      <span id="scanRegisterStatus" class="status" role="status"></span>
+    </div>
+  </section>
+</dialog>
+
+<!-- 書類の表示 -->
+<dialog id="docDialog" aria-labelledby="docTitle">
+  <div class="dialog-head">
+    <h2 id="docTitle">書類</h2>
+    <button type="button" class="small" data-close>閉じる</button>
+  </div>
+  <p class="hint" id="docRecordLabel"></p>
+  <div class="doc-view" id="docView"></div>
+  <div class="toolbar scan-run">
+    <label class="file-btn" id="docAddWrap">写真・PDF を追加
+      <input type="file" id="docAddInput" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.pdf" multiple>
+    </label>
+    <span id="docStatus" class="status" role="status"></span>
+  </div>
+</dialog>
+
+<!-- 確認 -->
+<dialog id="confirmDialog" class="narrow" aria-labelledby="confirmText">
+  <p id="confirmText"></p>
+  <div class="dialog-actions">
+    <button type="button" id="confirmCancel">キャンセル</button>
+    <button type="button" id="confirmOk" class="primary">OK</button>
+  </div>
+</dialog>
+
+<script>
+/*@analysis*/
+</script>
+<script>
+/*@app*/
+</script>
